@@ -288,6 +288,19 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
   <div id="jobList"></div>
   <div class="acts"><span class="note" id="jNote" style="align-self:center"></span><button class="btn" id="jClose">Close</button></div>
 </div></div>
+<style>
+#gate{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;place-items:center;padding:20px}
+#gate .card{border-radius:20px;max-width:400px;width:100%;display:grid;gap:12px;padding:24px}
+#gate h1{margin:0;font-size:28px}#gate h1 b{color:var(--acc)}
+</style>
+<div id="gate" hidden><form class="card" id="gateForm">
+  <h1><b>ERMS</b> Field</h1>
+  <p class="note" id="gateMsg">Sign in with your ERMS login to start.</p>
+  <input class="inp" id="gEmail" type="email" autocomplete="username" placeholder="Email" required>
+  <input class="inp" id="gPass" type="password" autocomplete="current-password" placeholder="Password" required>
+  <button class="btn pri full" type="submit">Sign in</button>
+  <p class="note">Same email and password as ERMS on your computer. Ask your company's Owner or Admin if you don't have one.</p>
+</form></div>
 <div id="ready" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:32;padding:16px"><div class="card" style="border-radius:18px;max-width:420px">
   <h2 id="rdT" style="margin-top:0">PDF ready</h2><p class="note" id="rdN"></p>
   <div class="acts"><button class="btn" id="rdC">Close</button><button class="btn pri" id="rdGo">Share / Save</button></div></div></div>
@@ -1035,7 +1048,7 @@ function deliver(blob, name, opt = {}) {
       else { dl(); done("saved"); } };
     const dl = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }; }); }
 const AKEY = "erms-field-auth"; let auth = null; try { auth = JSON.parse(localStorage.getItem(AKEY) || "null"); } catch (e) { auth = null; }
-const saveAuth = () => { try { auth ? localStorage.setItem(AKEY, JSON.stringify(auth)) : localStorage.removeItem(AKEY); } catch (e) {} showAcct(); };
+const saveAuth = () => { try { auth ? localStorage.setItem(AKEY, JSON.stringify(auth)) : localStorage.removeItem(AKEY); } catch (e) {} showAcct(); if (typeof gate === "function") gate(); };
 function showAcct() { if (IN_CLAUDE) return; $("#acct").hidden = false;
   $("#acct").innerHTML = auth ? `Signed in to ERMS as <b>${esc(auth.email || "")}</b> · <button class="btn" id="signOut" type="button">Sign out</button>` : "Not signed in to ERMS. Tap Jobs to sign in."; }
 async function sbAuth(grant, body) {
@@ -1117,6 +1130,13 @@ $("#jobList").addEventListener("submit", async (e) => { e.preventDefault(); cons
   catch (x) { btn.disabled = false; signInForm(x.code === "bad_login" ? "That email or password didn't work. Use the same login as ERMS on your computer." : x instanceof TypeError ? "No connection. Sign in once you have signal." : "Couldn't sign in: " + (x.message || x.code)); $("#sbEmail").value = em; } });
 document.addEventListener("click", (e) => { if (e.target.id === "signOut") { auth = null; members = null; try { localStorage.removeItem(JKEY); } catch (x) {} saveAuth(); hint("Signed out of ERMS."); } });
 showAcct();
+// installed app: nothing is usable until someone signs in with their ERMS login
+function gate() { if (IN_CLAUDE) return; $("#gate").hidden = !!auth; if (!auth) { $("#gEmail").value = localStorage.getItem("erms-field-lastemail") || ""; } }
+$("#gateForm").addEventListener("submit", async (e) => { e.preventDefault(); const em = $("#gEmail").value.trim(), btn = e.target.querySelector("button"); btn.disabled = true;
+  try { await sbAuth("password", { email: em, password: $("#gPass").value }); try { localStorage.setItem("erms-field-lastemail", em); } catch (x) {} $("#gPass").value = ""; members = null; companyId = null; gate();
+    if (!S.job && !jobHasWork()) $("#jobsBtn").click(); }
+  catch (x) { $("#gateMsg").textContent = x.code === "bad_login" ? "That email or password didn't work. Use the same login as ERMS on your computer." : x instanceof TypeError ? "No connection. Signing in needs signal the first time." : "Couldn't sign in: " + (x.message || x.code); }
+  btn.disabled = false; });
 if (!IN_CLAUDE && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
 $("#jobsBtn").onclick = () => { $("#jobs").hidden = false; loadJobs(jobsFor || today()); };
 $("#jClose").onclick = () => ($("#jobs").hidden = true);
@@ -1187,7 +1207,10 @@ $("#newJob").onclick = () => ask("Start a new job?", "", "This clears the curren
   snapshot(); Object.assign(S, { project: "", pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], coc: {}, lastImport: "", seeded: true, job: null, notes: "", sync: null, jobUid: "fj_" + uid() + uid() });
   S.activeColor = S.legend[0].id; save(); renderAll(); showTab("samples"); fit(); hint("New job started. Type the project address at the top."); $("#proj").focus(); });
 // ------------------------------------------------------------------ start (sample project so it opens mid-use)
-if (!S.pages.some((p) => p.walls.length || p.samples.length) && !S.seeded) {
+if (!IN_CLAUDE && !S.sampleCleared) { S.sampleCleared = true;
+  if (!S.job && S.project === "Sample project – 123 Main St") Object.assign(S, { project: "", pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], coc: {}, notes: "" });
+  S.seeded = true; S.activeColor = S.legend[0].id; save(); }
+if (IN_CLAUDE && !S.pages.some((p) => p.walls.length || p.samples.length) && !S.seeded) {
   S.seeded = true; S.project = S.project || "Sample project – 123 Main St"; const pg = P();
   const R = (x1, y1, x2, y2) => pg.walls.push({ id: uid(), x1, y1, x2, y2 });
   R(0, 0, 24, 0); R(24, 0, 24, 16); R(24, 16, 0, 16); R(0, 16, 0, 0); R(12, 0, 12, 10); R(12, 10, 24, 10); R(0, 10, 7, 10);
@@ -1199,7 +1222,7 @@ if (!S.pages.some((p) => p.walls.length || p.samples.length) && !S.seeded) {
   for (let i = 15; i < 23; i++) for (let j = 6; j < 9; j++) pg.cells[i + "," + j] = S.legend[0].id; S.legend[0].label = "ACM - Mirror mastic";
   save();
 }
-renderAll(); setTool("wall");
+renderAll(); setTool("wall"); gate();
 new ResizeObserver(render).observe(svg);
 requestAnimationFrame(fit);
 }
