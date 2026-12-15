@@ -303,7 +303,7 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 </form></div>
 <div id="ready" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:32;padding:16px"><div class="card" style="border-radius:18px;max-width:420px">
   <h2 id="rdT" style="margin-top:0">PDF ready</h2><p class="note" id="rdN"></p>
-  <div class="acts"><button class="btn" id="rdC">Close</button><button class="btn pri" id="rdGo">Share / Save</button></div></div></div>
+  <div class="acts"><button class="btn" id="rdC">Close</button><span style="display:flex;gap:8px"><button class="btn" id="rdDl">Download</button><button class="btn pri" id="rdGo">Share</button></span></div></div></div>
 <div id="dlg" hidden><div class="card"><h2 id="dlgT"></h2><input id="dlgI" class="inp"><p class="note" id="dlgN"></p><div class="acts"><button class="btn" id="dlgC">Cancel</button><button class="btn pri" id="dlgOk">OK</button></div></div></div>
 
 <script>
@@ -1024,7 +1024,7 @@ $("#cocMail").onclick = async () => { const b = $("#cocMail"); if (!cocRows().le
   try { const doc = await buildCoc(), name = fname("COC"), blob = doc.output("blob"), c = C();
     const subject = `${K.title || "Chain of Custody"} – ${c.name ?? S.project ?? ""}`, body = `Hello${K.lab ? " " + K.lab : ""},\n\nAttached is the chain of custody for ${c.name ?? S.project ?? "this job"} (${cocRows().length} samples, ${C().tat || "standard"} turn around).\n\nThank you,\n${c.tech || K.name}`;
     if (!IN_CLAUDE) { b.disabled = false; const r = await deliver(blob, name, { title: "Email the COC", subject, text: body,
-        note: `Tap Share / Save, choose Mail, and send it to ${K.labEmail || "the lab"}. The PDF and a message are filled in.` });
+        note: `Tap Share, choose Mail, and send it to ${K.labEmail || "the lab"}. The PDF and a message are filled in. Or tap Download to keep a copy.` });
       hint(r === "shared" ? "Sent to Mail. Check the recipient and press Send." : r === "saved" ? "COC saved." : ""); return; }
     let shared = false;
     if (!shared) { if (downloads) await downloads.save({ filename: name, data: blob });
@@ -1041,9 +1041,10 @@ const SB = { url: "https://jxdqzvllikrnmbwuiwlw.supabase.co", key: "sb_publishab
 function deliver(blob, name, opt = {}) {
   if (downloads) return downloads.save({ filename: name, data: blob }).then(() => "saved");
   const file = new File([blob], name, { type: blob.type || "application/pdf" });
-  return new Promise((ok) => { $("#rdT").textContent = opt.title || "PDF ready"; $("#rdN").textContent = opt.note || `${name} — tap Share / Save, then Save to Files, Mail or Print.`; $("#ready").hidden = false;
-    const done = (r) => { $("#ready").hidden = true; $("#rdGo").onclick = $("#rdC").onclick = null; ok(r); };
+  return new Promise((ok) => { $("#rdT").textContent = opt.title || "PDF ready"; $("#rdN").textContent = opt.note || `${name} — Download saves it to the iPad's Downloads folder (Files app). Share sends it to Mail, Print, AirDrop and more.`; $("#ready").hidden = false;
+    const done = (r) => { $("#ready").hidden = true; $("#rdGo").onclick = $("#rdC").onclick = $("#rdDl").onclick = null; ok(r); };
     $("#rdC").onclick = () => done("closed");
+    $("#rdDl").onclick = () => { dl(); done("saved"); };
     $("#rdGo").onclick = () => { if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file], title: opt.subject || name, text: opt.text }).then(() => done("shared"), (e) => (e.name === "AbortError" ? done("cancelled") : (dl(), done("saved"))));
       else { dl(); done("saved"); } };
     const dl = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }; }); }
