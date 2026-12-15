@@ -1069,12 +1069,19 @@ const JKEY = "erms-field-jobs"; let members = null;
 const jobCache = () => { try { return JSON.parse(localStorage.getItem(JKEY) || "{}"); } catch (e) { return {}; } };
 async function restJobs(d) { const lo = new Date(d + "T00:00"), hi = new Date(lo); hi.setDate(hi.getDate() + 1);
   const ev = await rest(`calendar_events?select=id,title,description,starts_at,all_day,assigned_to,assigned_ext,clients(name),client_sites(address,csz)&starts_at=gte.${encodeURIComponent(lo.toISOString())}&starts_at=lt.${encodeURIComponent(hi.toISOString())}&order=starts_at`);
-  members = members || (await rest("memberships?select=user_id,display_name,jobber_user_id&active=eq.true").catch(() => []));
-  const list = ev.map((e) => ({ id: e.id, title: e.title, d: (e.description || "").slice(0, 300), all_day: e.all_day, client: e.clients?.name || "", address: e.client_sites?.address || "", csz: e.client_sites?.csz || "",
+  members = members || (await rest("memberships?select=user_id,display_name,jobber_user_id,role&active=eq.true").catch(() => []));
+  try { if (members.length) localStorage.setItem("erms-field-members", JSON.stringify(members)); } catch (e) {}
+  const me = members.find((m) => m.user_id === auth.uid) || {};
+  const list = ev.map((e) => ({ id: e.id, title: e.title, mine: (e.assigned_to || []).includes(auth.uid) || (!!me.jobber_user_id && (e.assigned_ext || []).includes(me.jobber_user_id)), d: (e.description || "").slice(0, 300), all_day: e.all_day, client: e.clients?.name || "", address: e.client_sites?.address || "", csz: e.client_sites?.csz || "",
     t: new Date(e.starts_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
     techs: members.filter((m) => (e.assigned_to || []).includes(m.user_id) || (m.jobber_user_id && (e.assigned_ext || []).includes(m.jobber_user_id))).map((m) => m.display_name).join(", ") }));
   const c = jobCache(); c[d] = { at: Date.now(), list }; for (const k of Object.keys(c).sort().slice(0, -10)) delete c[k]; try { localStorage.setItem(JKEY, JSON.stringify(c)); } catch (e) {}
   return list; }
+const knownMembers = () => { if (members) return members; try { return JSON.parse(localStorage.getItem("erms-field-members") || "[]"); } catch (e) { return []; } };
+const myRole = () => knownMembers().find((m) => m.user_id === auth?.uid)?.role || "";
+const myLinked = () => !!knownMembers().find((m) => m.user_id === auth?.uid)?.jobber_user_id;
+const canSeeAll = () => IN_CLAUDE || ["owner", "admin"].includes(myRole());
+let showAll = false;
 function signInForm(msg) { $("#jobList").innerHTML = `<p class="note">${esc(msg || "Sign in with your ERMS login to see the day's jobs.")}</p>
   <form id="sbForm" style="display:grid;gap:8px"><input class="inp" id="sbEmail" type="email" autocomplete="username" placeholder="Email" required value="${esc(auth?.email || localStorage.getItem("erms-field-lastemail") || "")}">
   <input class="inp" id="sbPass" type="password" autocomplete="current-password" placeholder="Password" required><button class="btn pri" type="submit">Sign in</button></form>`; $("#jNote").textContent = ""; }
@@ -1113,11 +1120,14 @@ async function loadJobs(d) { jobsFor = d; $("#jDate").value = d; pickPending = n
   try { const res = await mcp.callTool("Supabase", "execute_sql", { project_id: ERMS.project, query: jobSQL(d) }); if (jobsFor !== d) return;
     jobsList = parseRows(res); renderJobs(); }
   catch (e) { if (jobsFor !== d) return; $("#jobList").innerHTML = `<p class="note">${esc(jobMsg(e))}</p><button class="btn" id="jRetry" type="button">Retry</button>`; } }
-function renderJobs() { const curId = S.job?.id;
-  $("#jobList").innerHTML = jobsList.length ? jobsList.map((j, i) => `<button class="job ${j.id === curId ? "on" : ""}" data-i="${i}" type="button"><span class="t">${esc(j.all_day ? "All day" : j.t)}</span>
-    <span><b>${esc(j.title || j.client || "Job")}</b><br><span class="a">${esc([j.address, j.csz].filter(Boolean).join(", "))}${j.techs ? " · " + esc(j.techs) : ""}</span>${j.d ? `<br><span class="a">${esc(j.d)}</span>` : ""}</span></button>`).join("")
-    : '<p class="note">No jobs on the ERMS schedule for this day.</p>';
-  $("#jNote").textContent = jobsList.length ? `${jobsList.length} job${jobsList.length > 1 ? "s" : ""} · read from ERMS` : ""; }
+function renderJobs() { const curId = S.job?.id, all = IN_CLAUDE || (canSeeAll() && showAll);
+  const shown = jobsList.map((j, i) => ({ j, i })).filter(({ j }) => all || j.mine), unlinked = !IN_CLAUDE && !myLinked();
+  const bar = IN_CLAUDE ? "" : `<div class="chips" id="jScope">${canSeeAll() ? `<button type="button" data-scope="mine" class="${all ? "" : "on"}">My jobs</button><button type="button" data-scope="all" class="${all ? "on" : ""}">All jobs (${jobsList.length})</button>` : ""}</div>`;
+  const empty = unlinked && !all ? `<p class="note">Your ERMS login isn't linked to your Jobber user yet, so ERMS can't tell which jobs are yours. Ask the owner to link it on the ERMS Team page.${canSeeAll() ? " Or tap All jobs." : ""}</p>`
+    : `<p class="note">${jobsList.length && !all ? "None of this day's jobs are assigned to you." + (canSeeAll() ? " Tap All jobs to see everyone's." : "") : "No jobs on the ERMS schedule for this day."}</p>`;
+  $("#jobList").innerHTML = bar + (shown.length ? shown.map(({ j, i }) => `<button class="job ${j.id === curId ? "on" : ""}" data-i="${i}" type="button"><span class="t">${esc(j.all_day ? "All day" : j.t)}</span>
+    <span><b>${esc(j.title || j.client || "Job")}</b><br><span class="a">${esc([j.address, j.csz].filter(Boolean).join(", "))}${j.techs ? " · " + esc(j.techs) : ""}</span>${j.d ? `<br><span class="a">${esc(j.d)}</span>` : ""}</span></button>`).join("") : empty);
+  $("#jNote").textContent = shown.length ? `${shown.length} job${shown.length > 1 ? "s" : ""}${all || IN_CLAUDE ? "" : " assigned to you"} · read from ERMS` : ""; }
 const jobHasWork = () => S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length || Object.keys(p.cells).length);
 function useJob(j) { const addr = [j.address, j.csz].filter(Boolean).join(", ");
   if (S.job?.id !== j.id) { if (jobHasWork()) { snapshot(); Object.assign(S, { pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], lastImport: "", seeded: true }); S.activeColor = S.legend[0].id; }
@@ -1128,7 +1138,7 @@ function useJob(j) { const addr = [j.address, j.csz].filter(Boolean).join(", ");
 $("#jobList").addEventListener("submit", async (e) => { e.preventDefault(); const em = $("#sbEmail").value.trim(), pw = $("#sbPass").value; const btn = e.target.querySelector("button"); btn.disabled = true;
   try { await sbAuth("password", { email: em, password: pw }); try { localStorage.setItem("erms-field-lastemail", em); } catch (x) {} members = null; loadJobs(jobsFor || today()); }
   catch (x) { btn.disabled = false; signInForm(x.code === "bad_login" ? "That email or password didn't work. Use the same login as ERMS on your computer." : x instanceof TypeError ? "No connection. Sign in once you have signal." : "Couldn't sign in: " + (x.message || x.code)); $("#sbEmail").value = em; } });
-document.addEventListener("click", (e) => { if (e.target.id === "signOut") { auth = null; members = null; try { localStorage.removeItem(JKEY); } catch (x) {} saveAuth(); hint("Signed out of ERMS."); } });
+document.addEventListener("click", (e) => { if (e.target.id === "signOut") { auth = null; members = null; showAll = false; try { localStorage.removeItem(JKEY); localStorage.removeItem("erms-field-members"); } catch (x) {} saveAuth(); hint("Signed out of ERMS."); } });
 showAcct();
 // installed app: nothing is usable until someone signs in with their ERMS login
 function gate() { if (IN_CLAUDE) return; $("#gate").hidden = !!auth; if (!auth) { $("#gEmail").value = localStorage.getItem("erms-field-lastemail") || ""; } }
@@ -1142,7 +1152,8 @@ $("#jobsBtn").onclick = () => { $("#jobs").hidden = false; loadJobs(jobsFor || t
 $("#jClose").onclick = () => ($("#jobs").hidden = true);
 $("#jPrev").onclick = () => loadJobs(shiftDay(jobsFor || today(), -1)); $("#jNext").onclick = () => loadJobs(shiftDay(jobsFor || today(), 1)); $("#jToday").onclick = () => loadJobs(today());
 $("#jDate").onchange = (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) loadJobs(e.target.value); };
-$("#jobList").onclick = (e) => { if (e.target.id === "jRetry") { loadJobs(jobsFor); return; } if (e.target.id === "jBack") { pickPending = null; renderJobs(); return; }
+$("#jobList").addEventListener("click", (e) => { const b = e.target.closest("[data-scope]"); if (!b) return; showAll = b.dataset.scope === "all"; renderJobs(); });
+$("#jobList").onclick = (e) => { if (e.target.closest("[data-scope]")) return; if (e.target.id === "jRetry") { loadJobs(jobsFor); return; } if (e.target.id === "jBack") { pickPending = null; renderJobs(); return; }
   if (e.target.id === "jGo") { const j = pickPending; pickPending = null; if (j) useJob(j); return; }
   const b = e.target.closest(".job"); if (!b) return; const j = jobsList[+b.dataset.i];
   if (S.job?.id === j.id || !jobHasWork()) { useJob(j); return; }
