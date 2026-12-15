@@ -195,7 +195,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <h3>This page</h3>
     <div class="row"><input id="pageName" class="inp" style="flex:1" aria-label="Page name"><button class="btn" id="delPage">Delete page</button></div>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 7 (Dec 15, 2026)</p>
+    <p class="note">ERMS Field version 8 (Dec 15, 2026)</p>
   </div>
 </aside>
 </main>
@@ -856,23 +856,7 @@ async function buildDiagramDoc() { await loadScript("https://cdnjs.cloudflare.co
         for (const l of used) { const c = l.color.match(/\w\w/g).map((h) => parseInt(h, 16)); doc.setFillColor(...c); doc.rect(lx, y - 8, 14, 11, "F"); doc.text(doc.splitTextToSize(l.label || "(no label)", legW - 22), lx + 20, y); y += 18; }
         if (used.length && syms.length) y += 4;
         for (const sy of syms) { if (y > H - M - 10) break; const png = await symbolPng(sy); doc.addImage(png, "PNG", lx - 2, y - 12, 18, 18, undefined, "FAST"); doc.text(sy.label, lx + 20, y); y += 20; }
-        // every sample on this floor, by number
-        const list = [...pg.samples].sort((a, b) => { const x = numVal(a.num), z = numVal(b.num); return x != null && z != null ? x - z : String(a.num).localeCompare(String(b.num), undefined, { numeric: true }); });
-        if (list.length && y < H - M - 30) { y += 6; doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text("Samples", lx, y); y += 13; doc.setFontSize(8.5);
-          for (let i = 0; i < list.length; i++) { const sm = list[i], x = sm.type === XRF;
-            const desc = x ? ["XRF" + (sm.reading != null && sm.reading !== "" ? ` ${sm.reading} mg/cm²` : ""), xrfLabel(sm)].filter(Boolean).join(" · ") : (matText(sm) || sm.type.replace(/\s*\(.*\)/, ""));
-            let line = [desc, sm.location].filter(Boolean).join(" · "); const fit = doc.splitTextToSize(line, legW - 30); if (fit.length > 1) line = fit[0].replace(/[\s·,]+$/, "") + "…"; const lines = [line];
-            if (y + 10 > H - M) { doc.setFont("helvetica", "italic"); doc.text(`…and ${list.length - i} more in the sample log`, lx, y); doc.setFont("helvetica", "normal"); break; }
-            const col = (MARKS[x ? (xrfPos(sm) ? "xpos" : "xrf") : "bulk"][1]).match(/\w\w/g).map((h) => parseInt(h, 16));
-            doc.setFillColor(...col); doc.rect(lx, y - 8, 22, 11, "F"); doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.text(String(sm.num), lx + 11, y + 0.5, { align: "center" });
-            doc.setTextColor(0); doc.setFont("helvetica", "normal"); doc.text(lines, lx + 28, y); y += 13; } } } }
-    const all = S.pages.flatMap((pg) => pg.samples.map((s) => ({ ...s, page: pg.name })));
-    if (all.length) { doc.addPage(); doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.text("Sample log", M, M + 6);
-      const cols = [["#", 50], ["Type", 120], ["Material", 170], ["Location", 140], ["Condition", 80], ["Friability", 75], ["Qty / XRF", 85]]; let y = M + 30;
-      const head = () => { doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); let x = M; for (const [c, w] of cols) { doc.text(c, x, y); x += w; } y += 6; doc.line(M, y, W - M, y); y += 13; doc.setFont("helvetica", "normal"); };
-      head(); for (const s of all) { if (y > H - M) { doc.addPage(); y = M + 10; head(); } let x = M;
-        const vals = [s.num, s.type, [s.color, s.material].filter(Boolean).join(" "), s.location, s.condition, s.friability || autoFri(s.material), s.type === XRF ? (s.reading !== "" && s.reading != null ? `${s.reading} mg/cm²` : "") : s.qty ? `${s.qty} ${s.unit}` : ""];
-        vals.forEach((v, i) => { const w = cols[i][1]; doc.text(doc.splitTextToSize(String(v || ""), w - 6)[0] || "", x, y); x += w; }); y += 16; } }
+      } }
     return doc; }
 $("#pdfBtn").onclick = async () => {
   const btn = $("#pdfBtn"); btn.disabled = true; hint("Building the PDF…");
