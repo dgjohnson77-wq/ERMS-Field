@@ -169,15 +169,14 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <h3>Job</h3>
     <button class="btn full" id="newJob" type="button">Start a new job</button>
     <p class="note" id="acct" hidden></p>
-    <p class="note">Clears the diagram, samples, photo list and COC for a fresh job. Your materials, company info, lab and numbering settings stay. Export your PDFs first.</p>
+    <p class="note">Starts a blank job. The current one stays saved on this iPad: reopen it from Jobs → On this iPad.</p>
     <h3>Grid</h3>
     <div class="row"><label for="gridFt">1 square =</label><input id="gridFt" class="inp" type="number" min="0.25" step="0.25" style="width:90px"><label>ft</label></div>
     <div class="row"><label><input type="checkbox" id="snapAngle" checked> Walls snap to straight / 45° lines</label></div>
-    <div class="row"><label><input type="checkbox" id="askPhoto" checked> Ask for a photo when placing a sample (not for XRF readings)</label></div>
+    <div class="row"><label><input type="checkbox" id="askPhoto" checked> Ask for a photo when placing a sample or XRF reading</label></div>
     <h3>Lead XRF</h3>
     <div class="row"><label for="xStart">First test # (after calibration shots)</label><input id="xStart" class="inp" type="number" min="1" style="width:90px"></div>
-    <div class="row"><label for="xAct">Action level</label><input id="xAct" class="inp" type="number" step="0.1" min="0" style="width:90px"><label>mg/cm²</label></div>
-    <p class="note">Use the XRF tool to tap each spot in the order you shoot it; numbering follows the analyzer's test numbers. Afterwards, Import XRF readings fills in each reading by test number.</p>
+    <p class="note">Use the XRF tool to tap each spot in the order you shoot it, so the numbers match the analyzer's test numbers. Mark each one Positive or Negative; ERMS reads the full readings from the XRF export.</p>
     <h3>Sample numbering</h3>
     <div class="row"><select id="numMode" class="inp full"><option value="seq">Plain sequence 1, 2, 3</option><option value="prefix">Prefix + number (e.g. VEC-001)</option></select></div>
     <div class="row" id="prefRow"><label for="numPrefix">Prefix</label><input id="numPrefix" class="inp" style="width:110px" placeholder="VEC-"><label for="numPad">Digits</label><select id="numPad" class="inp"><option value="0">any</option><option value="2">01</option><option value="3">001</option></select></div>
@@ -195,7 +194,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <h3>This page</h3>
     <div class="row"><input id="pageName" class="inp" style="flex:1" aria-label="Page name"><button class="btn" id="delPage">Delete page</button></div>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 8 (Dec 15, 2026)</p>
+    <p class="note">ERMS Field version 10 (Dec 15, 2026)</p>
   </div>
 </aside>
 </main>
@@ -244,14 +243,12 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
       <div id="matList"></div>
     </div>
     <div id="xrfBlock" hidden>
-      <div class="fld"><span>Structure</span><div class="chips" data-x="structure"></div></div>
-      <div class="fld"><span>Component</span><div class="chips" data-x="component"></div></div>
-      <div class="fld"><span>Substrate</span><div class="chips" data-x="substrate"></div></div>
-      <div class="g2">
-        <label class="fld"><span>XRF reading (mg/cm²)</span><input id="xRead" class="inp" inputmode="decimal" placeholder="e.g. 0.3"></label>
-        <div class="fld"><span>Result</span><div id="xRes" class="inp" style="display:flex;align-items:center;font-weight:700"></div></div>
-      </div>
+      <div class="fld"><span>XRF result</span><div class="g2" id="xPN">
+        <button type="button" class="btn xpn" data-r="pos" style="height:56px;font-size:17px">Positive</button>
+        <button type="button" class="btn xpn" data-r="neg" style="height:56px;font-size:17px">Negative</button></div></div>
+      <p class="note">Readings, components and substrates come from the XRF export when it's uploaded in ERMS.</p>
     </div>
+    <style>.xpn.on[data-r=pos]{background:#e03131;border-color:#e03131;color:#fff}.xpn.on[data-r=neg]{background:#1c7ed6;border-color:#1c7ed6;color:#fff}</style>
     <div class="g2">
       <label class="fld"><span>Location</span><input id="sLoc" class="inp"></label>
       <label class="fld"><span>Color / description</span><input id="sColor" class="inp" placeholder="e.g. White"></label>
@@ -286,7 +283,7 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 <div id="jobs" hidden><div class="card" role="dialog" aria-label="Jobs from ERMS">
   <h2 style="margin:0">Jobs from ERMS</h2>
   <div class="row"><button class="btn" id="jPrev" aria-label="Previous day">‹</button><input id="jDate" class="inp" type="date" style="flex:1"><button class="btn" id="jNext" aria-label="Next day">›</button><button class="btn" id="jToday">Today</button></div>
-  <div id="jobList"></div>
+  <div style="overflow-y:auto;display:grid;gap:8px;align-content:start;min-height:120px"><div id="jobList" style="overflow:visible"></div><div id="jSaved"></div></div>
   <div class="acts"><span class="note" id="jNote" style="align-self:center"></span><button class="btn" id="jClose">Close</button></div>
 </div></div>
 <style>
@@ -381,7 +378,8 @@ S.xrfAction = S.xrfAction ?? 1.0; S.myX = S.myX || { structure: [], component: [
 const P = () => S.pages[S.cur];
 let view = { x: 80, y: 60, z: 1 }, tool = "wall";
 let undoStack = [], redoStack = [];
-const save = () => { S.dirtyAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { hint("This device's storage is full: remove the floor plan photo or export and start a new project."); } };
+let stashT = 0;
+const save = () => { S.dirtyAt = Date.now(); clearTimeout(stashT); stashT = setTimeout(() => { try { stashJob(); } catch (e) {} }, 1500); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { hint("This device's storage is full: remove the floor plan photo or export and start a new project."); } };
 const snapshot = () => { undoStack.push(JSON.stringify(S)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; syncUndo(); };
 const restore = (j) => { S = JSON.parse(j); renderAll(); save(); };
 const syncUndo = () => { $("#undo").disabled = !undoStack.length; $("#redo").disabled = !redoStack.length; };
@@ -400,7 +398,7 @@ const TOOLS = [["select", "Select"], ["wall", "Wall"], ["curve", "Curved"], ["ro
 const HINTS = { select: "Tap to select. Drag samples, labels, features or wall ends. Drag a wall's middle dot to curve it. Tap a door or window to rotate, flip or resize it.",
   wall: "Drag to draw a wall. It snaps to the grid and to straight lines.", curve: "Drag to draw a wall, then drag its middle dot to bend it.",
   room: "Tap inside a room to name it. Samples placed nearby get that location.", sample: "Tap where the sample was taken.",
-  xrf: "Tap each spot in the order you shoot it with the XRF. Then use Import XRF readings (Samples tab) to fill in the results by test number.",
+  xrf: "Tap each spot in the order you shoot it with the XRF, then mark it Positive or Negative.",
   feature: "Pick a feature above, then tap to place it. Doors and windows snap onto the nearest wall. Rotate the north arrow with Select > Rotate.",
   paint: "Tap or drag over grid squares to color them. Pick the color in the Legend.", erase: "Tap a wall, label or sample to remove it. Drag over colored squares to clear them.",
   pan: "Drag to move around. Pinch with two fingers to zoom." };
@@ -469,7 +467,7 @@ function sceneSVG(forExport, u0) {
   for (const r of pg.rooms) out.push(`<text x="${r.x}" y="${r.y}" font-size="${0.6 * u}" text-anchor="middle" dominant-baseline="middle" fill="#334" font-weight="600" letter-spacing=".02">${esc(r.name)}</text>`);
   for (const s of pg.samples) {
     const t = esc(s.num), wdt = Math.max(0.9, 0.3 * String(s.num).length + 0.4) * u, on = !forExport && sel?.o === s;
-    out.push(`<g><rect x="${s.x - wdt / 2}" y="${s.y - 0.45 * u}" width="${wdt}" height="${0.9 * u}" rx="${0.45 * u}" fill="${xrfPos(s) ? (on ? "#a51111" : "#e03131") : on ? "#1b5e20" : s.type === XRF ? "#1c7ed6" : "#2f9e44"}" stroke="#fff" stroke-width="${0.08 * u}"/>`
+    out.push(`<g><rect x="${s.x - wdt / 2}" y="${s.y - 0.45 * u}" width="${wdt}" height="${0.9 * u}" rx="${0.45 * u}" fill="${xrfPos(s) ? (on ? "#a51111" : "#e03131") : on ? "#1b5e20" : s.type === XRF ? (xrfSet(s) ? "#1c7ed6" : "#868e96") : "#2f9e44"}" stroke="#fff" stroke-width="${0.08 * u}"/>`
       + `<text x="${s.x}" y="${s.y + 0.02 * u}" font-size="${0.5 * u}" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-weight="700">${t}</text></g>`);
   }
   if (!forExport && sel?.kind === "wall") { const w = sel.o, m = wallMid(w), r = Math.max(0.3, 10 * k);
@@ -555,10 +553,11 @@ function endPtr(e) {
         location: nearestRoom(d.p), condition: "", friability: "", qty: "", unit: "SF", notes: "", photos: [] };
       if (type === XRF && S.lastXrf) Object.assign(s, { structure: S.lastXrf.structure, component: "", substrate: S.lastXrf.substrate, color: S.lastXrf.color, condition: S.lastXrf.condition });
       P().samples.push(s); save(); render(); renderSamples();
-      if (S.askPhoto && type !== XRF) { photoFor = s; $("#paNum").textContent = s.num; $("#photoAsk").hidden = false; } else openSheet(s); }
+      if (S.askPhoto) { photoFor = s; $("#paNum").textContent = s.num; $("#photoAsk").hidden = false; } else openSheet(s); }
     if (tool === "xrf") { snapshot(); const s = { id: uid(), x: Math.round(d.p.x * 4) / 4, y: Math.round(d.p.y * 4) / 4, num: nextXrf(), type: XRF, material: "", color: "",
         location: nearestRoom(d.p), condition: "", friability: "", qty: "", unit: "", notes: "", photos: [], reading: "" };
-      P().samples.push(s); save(); render(); renderSamples(); hint(`XRF test #${s.num} placed. Next: #${nextXrf()}`); }
+      P().samples.push(s); save(); render(); renderSamples(); hint(`XRF test #${s.num} placed. Next: #${nextXrf()}`);
+      if (S.askPhoto) { photoFor = s; $("#paNum").textContent = "#" + s.num; $("#photoAsk").hidden = false; } else openSheet(s); }
     if (tool === "feature" && featKind === "north" && P().features.some((x) => x.kind === "north")) { snapshot(); const n = P().features.find((x) => x.kind === "north");
       n.x = Math.round(d.p.x * 2) / 2; n.y = Math.round(d.p.y * 2) / 2; save(); render(); hint("North arrow moved. Use Select > Rotate to point it north."); }
     else if (tool === "feature") { snapshot(); const f = { id: uid(), kind: featKind, x: Math.round(d.p.x * 2) / 2, y: Math.round(d.p.y * 2) / 2, a: 0, w: FEATS[featKind][1] };
@@ -594,29 +593,24 @@ document.addEventListener("keydown", (e) => { if (e.target.closest("input,textar
 let cur = null;
 $("#sType").innerHTML = TYPES.map((t) => `<option>${esc(t)}</option>`).join("");
 const allMats = () => [...new Set([...S.myMaterials, ...MATERIALS])];
-const xrfPos = (s) => s.type === XRF && s.reading !== "" && s.reading != null && !isNaN(+s.reading) && +s.reading >= +S.xrfAction;
+const xrfPos = (s) => s.type === XRF && (s.xrfResult ? s.xrfResult === "pos" : s.reading !== "" && s.reading != null && !isNaN(+s.reading) && +s.reading >= +S.xrfAction);
+const xrfSet = (s) => s.type === XRF && (!!s.xrfResult || (s.reading !== "" && s.reading != null && !isNaN(+s.reading)));
+const xrfText = (s) => (!xrfSet(s) ? "" : xrfPos(s) ? "Positive" : "Negative");
 const xrfLabel = (s) => [s.structure, s.component, s.substrate && `(${s.substrate})`].filter(Boolean).join(" ");
 function syncType() { const x = $("#sType").value === XRF; $("#matBlock").hidden = x; $("#xrfBlock").hidden = !x;
-  $("#sCond").innerHTML = (x ? ["", ...XCOND] : ["", "Good", "Damaged", "Significantly damaged"]).map((o) => `<option>${esc(o)}</option>`).join("");
-  $("#sFri").closest(".fld").hidden = x; $("#sQty").closest(".fld").hidden = x; $("#sUnit").closest(".fld").hidden = x; if (x) xrfChips();
+  for (const id of ["sLoc", "sColor", "sCond", "sFri", "sQty", "sUnit", "sNotes"]) $("#" + id).closest(".fld").hidden = x; if (x) xrfChips();
   $("#airBlock").hidden = !/^Air/.test($("#sType").value); airVol(); }
 const mins = (a, b) => { if (!a || !b) return null; const [h1, m1] = a.split(":").map(Number), [h2, m2] = b.split(":").map(Number); let d = h2 * 60 + m2 - (h1 * 60 + m1); if (d < 0) d += 1440; return d; };
 function airVol() { const m = mins($("#aStart").value, $("#aStop").value), f = parseFloat($("#aFlow").value);
   $("#aVol").textContent = m == null ? "—" : `${m} min` + (isNaN(f) ? "" : ` · ${Math.round(m * f)} L`); }
 for (const id of ["aStart", "aStop", "aFlow"]) $("#" + id).addEventListener("input", airVol);
 $("#airBlock").onclick = (e) => { const b = e.target.closest("[data-now]"); if (!b) return; const d = new Date(); $("#" + b.dataset.now).value = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); airVol(); };
-function xrfChips() { for (const box of document.querySelectorAll("#xrfBlock .chips")) { const k = box.dataset.x, val = cur[k] || "";
-    const items = [...new Set([...S.myX[k], ...XLIST[k]])];
-    box.innerHTML = items.map((v) => `<button type="button" data-v="${esc(v)}" class="${v === val ? "on" : ""}">${esc(v)}</button>`).join("")
-      + (val && !items.includes(val) ? `<button type="button" class="on" data-v="${esc(val)}">${esc(val)}</button>` : "") + `<button type="button" class="add" data-new="1">+ Other…</button>`; }
-  const r = $("#xRead").value.trim(); $("#xRes").textContent = r === "" || isNaN(+r) ? "—" : +r >= +S.xrfAction ? "Positive" : "Negative"; $("#xRes").style.color = r !== "" && +r >= +S.xrfAction ? "var(--warn)" : ""; }
-$("#xrfBlock").onclick = (e) => { const b = e.target.closest("button"); if (!b || !cur) return; const k = b.closest(".chips").dataset.x;
-  if (b.dataset.new) { ask("Add " + k, "", "Saved for next time.", (v) => { if (!v) return; if (!S.myX[k].includes(v)) S.myX[k].unshift(v); cur[k] = v; save(); xrfChips(); }); return; }
-  cur[k] = cur[k] === b.dataset.v ? "" : b.dataset.v; xrfChips(); };
-$("#xRead").oninput = xrfChips;
+function xrfChips() { const r = cur ? (cur.xrfResult || (xrfSet(cur) ? (xrfPos(cur) ? "pos" : "neg") : "")) : "";
+  for (const b of document.querySelectorAll("#xPN .xpn")) b.classList.toggle("on", b.dataset.r === r); }
+$("#xPN").onclick = (e) => { const b = e.target.closest(".xpn"); if (!b || !cur) return; cur.xrfResult = b.dataset.r; xrfChips(); closeSheet(); };
 $("#sType").onchange = syncType;
 function openSheet(s) { cur = s; $("#sheet").hidden = false; $("#sNumShow").textContent = s.num; $("#sNum").value = s.num; $("#sType").value = s.type;
-  $("#matQ").value = ""; $("#sLoc").value = s.location; $("#sColor").value = s.color || ""; $("#sCond").value = s.condition; $("#sFri").value = s.friability; $("#sQty").value = s.qty; $("#sUnit").value = s.unit || "SF"; $("#sNotes").value = s.notes; $("#xRead").value = s.reading ?? ""; $("#aStart").value = s.start || ""; $("#aStop").value = s.stop || ""; $("#aFlow").value = s.flow || ""; mats(); syncType(); $("#sCond").value = s.condition; $("#photoStrip").innerHTML = ""; renderPhotos(); }
+  $("#matQ").value = ""; $("#sLoc").value = s.location; $("#sColor").value = s.color || ""; $("#sCond").value = s.condition; $("#sFri").value = s.friability; $("#sQty").value = s.qty; $("#sUnit").value = s.unit || "SF"; $("#sNotes").value = s.notes; $("#aStart").value = s.start || ""; $("#aStop").value = s.stop || ""; $("#aFlow").value = s.flow || ""; mats(); syncType(); $("#sCond").value = s.condition; $("#photoStrip").innerHTML = ""; renderPhotos(); }
 function mats() { const q = $("#matQ").value.trim().toLowerCase(), list = allMats().filter((m) => !q || m.toLowerCase().includes(q)).slice(0, 40);
   const exact = allMats().some((m) => m.toLowerCase() === q);
   $("#matList").innerHTML = list.map((m) => `<button type="button" data-m="${esc(m)}" class="${m === cur.material ? "on" : ""}">${esc(m)}${S.myMaterials.includes(m) ? " ★" : ""}</button>`).join("")
@@ -630,7 +624,7 @@ $("#matList").onclick = (e) => { const b = e.target.closest("button"); if (!b) r
 function closeSheet() { if (!cur) return; snapshot(); const s = cur;
   s.num = $("#sNum").value.trim() || s.num; s.type = $("#sType").value; S.lastType = s.type; s.location = $("#sLoc").value.trim(); s.color = $("#sColor").value.trim();
   s.condition = $("#sCond").value; s.friability = $("#sFri").value;
-  if (s.type === XRF) { s.reading = $("#xRead").value.trim(); s.material = xrfLabel(s); S.lastXrf = { structure: s.structure, substrate: s.substrate, color: s.color, condition: s.condition }; } s.qty = $("#sQty").value.trim(); s.unit = $("#sUnit").value; s.notes = $("#sNotes").value;
+  if (s.type === XRF) s.material = ""; s.qty = $("#sQty").value.trim(); s.unit = $("#sUnit").value; s.notes = $("#sNotes").value;
   if (/^Air/.test(s.type)) { s.start = $("#aStart").value; s.stop = $("#aStop").value; s.flow = $("#aFlow").value.trim(); }
   cur = null; $("#sheet").hidden = true; save(); render(); renderSamples(); }
 $("#sDone").onclick = closeSheet;
@@ -748,18 +742,17 @@ document.querySelector(".tabs").onclick = (e) => { const b = e.target.closest("[
 $("#panelBtn").onclick = () => $("#panel").classList.toggle("hide");
 function renderSamples() { const all = S.pages.flatMap((pg, i) => pg.samples.map((s) => ({ s, i })));
   $("#tab-samples").innerHTML = (all.length ? all.map(({ s, i }) => `<button class="srow" data-id="${s.id}" data-p="${i}"><span class="n">${esc(s.num)}</span>`
-    + `<span class="m">${esc(s.material || "Material not set")}</span><span class="l">${esc([s.type, s.location, s.type === XRF && s.reading !== "" && s.reading != null ? `${s.reading} mg/cm² ${xrfPos(s) ? "POSITIVE" : "negative"}` : "", S.pages.length > 1 ? S.pages[i].name : "", (s.photos || []).length ? (s.photos.length + " photo" + (s.photos.length > 1 ? "s" : "")) : ""].filter(Boolean).join(" · "))}</span></button>`).join("")
+    + `<span class="m">${esc(s.type === XRF ? "XRF – " + (xrfText(s) || "not marked") : s.material || "Material not set")}</span><span class="l">${esc([s.type === XRF ? "" : s.type, s.location, S.pages.length > 1 ? S.pages[i].name : "", (s.photos || []).length ? (s.photos.length + " photo" + (s.photos.length > 1 ? "s" : "")) : ""].filter(Boolean).join(" · "))}</span></button>`).join("")
     : '<p class="note">No samples yet. Choose <b>Sample</b> and tap the diagram where each sample was taken.</p>')
     + `<p class="note">${all.length} sample(s). Next sample: <b>${esc(nextNum())}</b> · next XRF test: <b>#${esc(nextXrf())}</b></p>`
-    + `<button class="btn full" id="xImp" type="button">Import XRF readings (PDF or CSV)</button><input type="file" id="xFile" accept="application/pdf,.csv,text/csv" hidden><p class="note" id="xImpNote">${esc(S.lastImport || "")}</p>`; }
-$("#tab-samples").addEventListener("change", (e) => { if (e.target.id === "xFile") importXrf(e.target); });
-$("#tab-samples").onclick = (e) => { if (e.target.id === "xImp") { $("#xFile").click(); return; } const b = e.target.closest(".srow"); if (!b) return; S.cur = +b.dataset.p; const s = P().samples.find((x) => x.id === b.dataset.id);
+; }
+$("#tab-samples").onclick = (e) => { const b = e.target.closest(".srow"); if (!b) return; S.cur = +b.dataset.p; const s = P().samples.find((x) => x.id === b.dataset.id);
   renderPages(); sel = { kind: "sample", o: s }; const r = svg.getBoundingClientRect(); view.x = r.width / 2 - s.x * sc(); view.y = r.height / 2 - s.y * sc(); render(); openSheet(s); };
-const MARKS = { bulk: ["Sample location", "#2f9e44"], xrf: ["XRF reading (negative)", "#1c7ed6"], xpos: ["XRF reading (positive)", "#e03131"] };
+const MARKS = { bulk: ["Sample location", "#2f9e44"], xrf: ["XRF reading (negative)", "#1c7ed6"], xpos: ["XRF reading (positive)", "#e03131"], xnone: ["XRF reading (not marked)", "#868e96"] };
 function usedSymbols(pg) { const out = [], seen = new Set();
   for (const f of pg.features || []) if (!seen.has(f.kind) && FEATS[f.kind]) { seen.add(f.kind); out.push({ kind: f.kind, label: FEATS[f.kind][0] }); }
-  const m = new Set(pg.samples.map((s) => (s.type === XRF ? (xrfPos(s) ? "xpos" : "xrf") : "bulk")));
-  for (const k of ["bulk", "xrf", "xpos"]) if (m.has(k)) out.push({ mark: k, label: MARKS[k][0] });
+  const m = new Set(pg.samples.map((s) => (s.type === XRF ? (!xrfSet(s) ? "xnone" : xrfPos(s) ? "xpos" : "xrf") : "bulk")));
+  for (const k of ["bulk", "xpos", "xrf", "xnone"]) if (m.has(k)) out.push({ mark: k, label: MARKS[k][0] });
   return out; }
 function symbolSVG(sym, px) {   // a small stand-alone picture of one legend symbol
   let body, vb;
@@ -786,11 +779,10 @@ $("#pageSel").onchange = (e) => { S.cur = +e.target.value; sel = null; save(); r
 $("#addPage").onclick = () => ask("New floor / page name", "Floor " + (S.pages.length + 1), "", (v) => { if (!v) return; snapshot(); S.pages.push(blankPage(v)); S.cur = S.pages.length - 1; save(); renderAll(); });
 $("#pageName").oninput = (e) => { P().name = e.target.value; save(); $("#pageSel").options[S.cur].textContent = e.target.value; };
 $("#delPage").onclick = () => { if (S.pages.length < 2) { hint("A project needs at least one page."); return; } ask("Delete this page?", P().name, "Type the page name to confirm.", (v) => { if (v !== P().name) return; snapshot(); S.pages.splice(S.cur, 1); S.cur = 0; save(); renderAll(); }); };
-function renderSetup() { $("#xStart").value = S.xrfStart; $("#askPhoto").checked = S.askPhoto; $("#xAct").value = S.xrfAction; $("#gridFt").value = S.gridFt; $("#snapAngle").checked = S.snapAngle; $("#numMode").value = S.num.mode; $("#numPrefix").value = S.num.prefix; $("#numPad").value = S.num.pad; $("#numStart").value = S.num.start; $("#prefRow").hidden = S.num.mode !== "prefix"; $("#proj").value = S.project; }
+function renderSetup() { $("#xStart").value = S.xrfStart; $("#askPhoto").checked = S.askPhoto; $("#gridFt").value = S.gridFt; $("#snapAngle").checked = S.snapAngle; $("#numMode").value = S.num.mode; $("#numPrefix").value = S.num.prefix; $("#numPad").value = S.num.pad; $("#numStart").value = S.num.start; $("#prefRow").hidden = S.num.mode !== "prefix"; $("#proj").value = S.project; }
 $("#gridFt").onchange = (e) => { S.gridFt = Math.max(0.25, +e.target.value || 1); save(); };
 $("#snapAngle").onchange = (e) => { S.snapAngle = e.target.checked; save(); };
 $("#askPhoto").onchange = (e) => { S.askPhoto = e.target.checked; save(); };
-$("#xAct").onchange = (e) => { S.xrfAction = +e.target.value || 1; save(); render(); renderSamples(); };
 $("#xStart").onchange = (e) => { S.xrfStart = Math.max(1, +e.target.value || 1); save(); renderSamples(); };
 for (const id of ["numMode", "numPrefix", "numPad", "numStart"]) $("#" + id).oninput = () => { S.num = { mode: $("#numMode").value, prefix: $("#numPrefix").value, pad: +$("#numPad").value, start: +$("#numStart").value || 1 }; $("#prefRow").hidden = S.num.mode !== "prefix"; save(); renderSamples(); };
 $("#proj").oninput = (e) => { S.project = e.target.value; save(); };
@@ -873,7 +865,7 @@ const allSamples = () => S.pages.flatMap((pg) => pg.samples.map((s) => ({ s, pg 
   .sort((a, b) => { const x = numVal(a.s.num), y = numVal(b.s.num); return x != null && y != null ? x - y : String(a.s.num).localeCompare(String(b.s.num), undefined, { numeric: true }); });
 const matText = (s) => [s.color, s.material].filter(Boolean).join(" ");
 function photoItems() { const out = [];
-  for (const { s, pg } of allSamples()) for (const id of s.photos || []) out.push({ id, s, title: `Sample ${s.num}` + (s.type === XRF ? " (XRF)" : ""), sub: matText(s) || "Material not set", loc: [s.location, S.pages.length > 1 ? pg.name : ""].filter(Boolean).join(" · ") });
+  for (const { s, pg } of allSamples()) for (const id of s.photos || []) out.push({ id, s, title: s.type === XRF ? `XRF #${s.num}` : `Sample ${s.num}`, sub: s.type === XRF ? (xrfText(s) || "XRF reading") : matText(s) || "Material not set", loc: [s.location, S.pages.length > 1 ? pg.name : ""].filter(Boolean).join(" · ") });
   for (const p of S.sitePhotos) out.push({ id: p.id, site: p, title: p.caption || "Site photo", sub: "", loc: "" });
   return out; }
 $("#sitePh").onclick = () => { siteMode = true; photoFor = null; $("#photoIn").click(); };
@@ -1122,15 +1114,45 @@ function renderJobs() { const curId = S.job?.id, all = IN_CLAUDE || (canSeeAll()
   const empty = unlinked && !all ? `<p class="note">Your ERMS login isn't linked to your Jobber user yet, so ERMS can't tell which jobs are yours. Ask the owner to link it on the ERMS Team page.${canSeeAll() ? " Or tap All jobs." : ""}</p>`
     : `<p class="note">${jobsList.length && !all ? "None of this day's jobs are assigned to you." + (canSeeAll() ? " Tap All jobs to see everyone's." : "") : "No jobs on the ERMS schedule for this day."}</p>`;
   $("#jobList").innerHTML = bar + (shown.length ? shown.map(({ j, i }) => `<button class="job ${j.id === curId ? "on" : ""}" data-i="${i}" type="button"><span class="t">${esc(j.all_day ? "All day" : j.t)}</span>
-    <span><b>${esc(j.title || j.client || "Job")}</b><br><span class="a">${esc([j.address, j.csz].filter(Boolean).join(", "))}${j.techs ? " · " + esc(j.techs) : ""}</span>${j.d ? `<br><span class="a">${esc(j.d)}</span>` : ""}</span></button>`).join("") : empty);
+    <span><b>${esc(j.title || j.client || "Job")}</b>${savedJobs()[j.id] && j.id !== S.job?.id ? ' <span class="a">· saved on this iPad</span>' : ""}<br><span class="a">${esc([j.address, j.csz].filter(Boolean).join(", "))}${j.techs ? " · " + esc(j.techs) : ""}</span>${j.d ? `<br><span class="a">${esc(j.d)}</span>` : ""}</span></button>`).join("") : empty);
   $("#jNote").textContent = shown.length ? `${shown.length} job${shown.length > 1 ? "s" : ""}${all || IN_CLAUDE ? "" : " assigned to you"} · read from ERMS` : ""; }
 const jobHasWork = () => S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length || Object.keys(p.cells).length);
-function useJob(j) { const addr = [j.address, j.csz].filter(Boolean).join(", ");
-  if (S.job?.id !== j.id) { if (jobHasWork()) { snapshot(); Object.assign(S, { pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], lastImport: "", seeded: true }); S.activeColor = S.legend[0].id; }
-    Object.assign(S, { notes: S.job ? "" : S.notes, sync: null, jobUid: "fj_" + uid() + uid() }); }
-  S.job = { id: j.id, title: j.title, client: j.client, address: j.address, csz: j.csz, date: jobsFor };
-  S.project = addr || j.title || ""; S.coc = { name: j.title || j.client || "", addr, date: jobsFor, tech: j.techs || K.tech || "", sigName: j.techs || K.tech || "" };
-  save(); renderAll(); fit(); $("#jobs").hidden = true; showTab("samples"); hint(`Job loaded: ${j.title || addr}.`); }
+async function useJob(j) { const addr = [j.address, j.csz].filter(Boolean).join(", ");
+  // a diagram drawn before any job was picked becomes this job's
+  if (!S.job && !savedJobs()[j.id] && (jobHasWork() || (S.notes || "").trim())) { S.job = { id: j.id }; }
+  await switchTo(j.id, () => { S.job = { id: j.id }; });
+  S.job = { id: j.id, title: j.title, client: j.client, address: j.address, csz: j.csz, date: S.job?.date || jobsFor };
+  S.project = addr || j.title || ""; S.coc = { name: j.title || j.client || "", addr, date: S.job.date, tech: j.techs || K.tech || "", sigName: j.techs || K.tech || "", ...(S.coc || {}) };
+  if (!S.coc.name) S.coc.name = j.title || j.client || ""; if (!S.coc.addr) S.coc.addr = addr;
+  save(); renderAll(); $("#jobs").hidden = true; showTab("samples"); if (!jobHasWork()) hint(`Job loaded: ${j.title || addr}.`); }
+
+// ------------------------------------------------------------------ every job kept on this iPad (and in ERMS once sent), so it can be reopened and edited
+const SJ_KEY = "erms-field-saved-jobs", JOB_FIELDS = ["project", "pages", "cur", "legend", "activeColor", "sitePhotos", "coc", "notes", "sync", "jobUid", "job", "lastImport", "dirtyAt"];
+const savedJobs = () => { try { return JSON.parse(localStorage.getItem(SJ_KEY) || "{}"); } catch (e) { return {}; } };
+const jobKey = () => S.job?.id || S.jobUid;
+function stashJob() { const has = jobHasWork() || (S.notes || "").trim() || S.job; if (!has) return;
+  const all = savedJobs(), st = {}; for (const k of JOB_FIELDS) st[k] = S[k];
+  all[jobKey()] = { at: Date.now(), title: S.job?.title || S.project || "Untitled job", project: S.project || "", date: S.job?.date || S.coc?.date || "", state: st };
+  try { localStorage.setItem(SJ_KEY, JSON.stringify(all)); } catch (e) { hint("This iPad is out of storage for saved jobs. Send jobs to ERMS, then remove old ones from this iPad."); } }
+function blankJob() { Object.assign(S, { project: "", pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], coc: {}, lastImport: "", seeded: true,
+  job: null, notes: "", sync: null, jobUid: "fj_" + uid() + uid() }); S.activeColor = S.legend[0].id; }
+function restoreJob(st) { blankJob(); for (const k of JOB_FIELDS) if (st[k] !== undefined) S[k] = st[k]; if (!S.pages?.length) S.pages = [blankPage("Floor 1")]; S.cur = Math.min(S.cur || 0, S.pages.length - 1); }
+async function jobFromErms(eventId) {   // the last version sent from any iPad
+  if (IN_CLAUDE || !auth || !isUuid(eventId)) return null;
+  try { const r = await sbFetch(`/rest/v1/field_jobs?select=device_job_id,notes,data,updated_at&event_id=eq.${eventId}&order=updated_at.desc&limit=1`);
+    const d = r?.[0]?.data; if (!d?.diagram?.pages) return null;
+    return { pages: d.diagram.pages, legend: d.diagram.legend || [], cur: 0, notes: r[0].notes || "", sitePhotos: [], coc: d.diagram.coc || {}, jobUid: r[0].device_job_id, sync: { at: Date.parse(r[0].updated_at) || Date.now(), err: "" }, dirtyAt: 0 }; }
+  catch (e) { return null; } }
+async function switchTo(key, fresh) {   // key: scheduled job id or saved key; fresh(): set up a job not seen before
+  if (jobKey() === key) return; snapshot(); stashJob();
+  const saved = savedJobs()[key];
+  if (saved) { restoreJob(saved.state); hint(`Reopened ${saved.title}.`); }
+  else { const fromErms = typeof key === "string" ? await jobFromErms(key) : null; blankJob(); if (fresh) fresh();
+    if (fromErms) { const keep = { job: S.job, project: S.project, coc: S.coc }; restoreJob({ ...fromErms, ...keep, coc: { ...keep.coc, ...(fromErms.coc || {}) } }); hint("Reopened this job's diagram from ERMS. Photos stay on the iPad that took them."); } }
+  save(); renderAll(); fit(); }
+function renderSavedJobs() { const all = savedJobs(), cur = jobKey(), list = Object.entries(all).filter(([k]) => k !== cur).sort((a, b) => b[1].at - a[1].at);
+  const box = $("#jSaved"); if (!box) return;
+  box.innerHTML = list.length ? `<h3 style="margin:8px 0 4px">On this iPad</h3>` + list.map(([k, j]) => `<div class="row" style="gap:8px"><button class="job" data-saved="${esc(k)}" type="button" style="flex:1"><span class="t">${esc(j.date || "")}</span><span><b>${esc(j.title)}</b><br><span class="a">${esc(j.project)} · edited ${esc(new Date(j.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" }))}</span></span></button><button class="btn" data-rmsaved="${esc(k)}" type="button" title="Remove from this iPad">Remove</button></div>`).join("") : ""; }
 $("#jobList").addEventListener("submit", async (e) => { e.preventDefault(); const em = $("#sbEmail").value.trim(), pw = $("#sbPass").value; const btn = e.target.querySelector("button"); btn.disabled = true;
   try { await sbAuth("password", { email: em, password: pw }); try { localStorage.setItem("erms-field-lastemail", em); } catch (x) {} members = null; loadJobs(jobsFor || today()); }
   catch (x) { btn.disabled = false; signInForm(x.code === "bad_login" ? "That email or password didn't work. Use the same login as ERMS on your computer." : x instanceof TypeError ? "No connection. Sign in once you have signal." : "Couldn't sign in: " + (x.message || x.code)); $("#sbEmail").value = em; } });
@@ -1144,7 +1166,12 @@ $("#gateForm").addEventListener("submit", async (e) => { e.preventDefault(); con
   catch (x) { $("#gateMsg").textContent = x.code === "bad_login" ? "That email or password didn't work. Use the same login as ERMS on your computer." : x instanceof TypeError ? "No connection. Signing in needs signal the first time." : "Couldn't sign in: " + (x.message || x.code); }
   btn.disabled = false; });
 if (!IN_CLAUDE && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {});
-$("#jobsBtn").onclick = () => { $("#jobs").hidden = false; loadJobs(jobsFor || today()); };
+$("#jobsBtn").onclick = () => { $("#jobs").hidden = false; renderSavedJobs(); loadJobs(jobsFor || today()); };
+$("#jSaved").onclick = (e) => { const r = e.target.closest("[data-rmsaved]"), o = e.target.closest("[data-saved]");
+  if (r) { const k = r.dataset.rmsaved, j = savedJobs()[k]; if (!j) return;
+    ask("Remove from this iPad?", "", `${j.title}: type REMOVE to delete it from this iPad. ${j.state?.sync?.at ? "It was sent to ERMS, so the ERMS copy stays." : "It was never sent to ERMS, so it will be gone."}`, (v) => {
+      if (!/^remove$/i.test((v || "").trim())) { hint("Nothing was removed."); return; } const all = savedJobs(); delete all[k]; try { localStorage.setItem(SJ_KEY, JSON.stringify(all)); } catch (x) {} renderSavedJobs(); hint("Removed from this iPad."); }); return; }
+  if (o) { switchTo(o.dataset.saved).then(() => { $("#jobs").hidden = true; showTab("samples"); }); } };
 $("#jClose").onclick = () => ($("#jobs").hidden = true);
 $("#jPrev").onclick = () => loadJobs(shiftDay(jobsFor || today(), -1)); $("#jNext").onclick = () => loadJobs(shiftDay(jobsFor || today(), 1)); $("#jToday").onclick = () => loadJobs(today());
 $("#jDate").onchange = (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) loadJobs(e.target.value); };
@@ -1152,7 +1179,7 @@ $("#jobList").addEventListener("click", (e) => { const b = e.target.closest("[da
 $("#jobList").onclick = (e) => { if (e.target.closest("[data-scope]")) return; if (e.target.id === "jRetry") { loadJobs(jobsFor); return; } if (e.target.id === "jBack") { pickPending = null; renderJobs(); return; }
   if (e.target.id === "jGo") { const j = pickPending; pickPending = null; if (j) useJob(j); return; }
   const b = e.target.closest(".job"); if (!b) return; const j = jobsList[+b.dataset.i];
-  if (S.job?.id === j.id || !jobHasWork()) { useJob(j); return; }
+  useJob(j); return;
   pickPending = j; $("#jobList").innerHTML = `<p><b>Start ${esc(j.title || "this job")}?</b></p><p class="note">The diagram, samples and photo list now on this iPad (${esc(S.project || "untitled")}) will be cleared for the new job. Export its PDFs first if you need them.</p>
     <div class="acts"><button class="btn" id="jBack" type="button">Back</button><button class="btn pri" id="jGo" type="button">Start this job</button></div>`; };
 
@@ -1183,12 +1210,13 @@ async function sendToErms(quiet) {
   try {
     if (!companyId) { const m = await sbFetch(`/rest/v1/memberships?select=company_id&active=eq.true&user_id=eq.${encodeURIComponent(auth.uid)}`); companyId = m?.[0]?.company_id; if (!companyId) throw { message: "Your login isn't part of a company in ERMS." }; }
     const samples = allSamples().map(({ s, pg }) => ({ num: s.num, type: s.type, material: s.material, color: s.color, location: s.location, floor: pg.name, condition: s.condition,
-      friability: s.friability || autoFri(s.material), qty: s.qty, unit: s.unit, notes: s.notes, reading: s.type === XRF ? s.reading : undefined, start: s.start, stop: s.stop, flow: s.flow, photos: (s.photos || []).length }));
+      friability: s.friability || autoFri(s.material), qty: s.qty, unit: s.unit, notes: s.notes, result: s.type === XRF ? xrfText(s) : undefined, reading: s.type === XRF && s.reading ? s.reading : undefined, start: s.start, stop: s.stop, flow: s.flow, photos: (s.photos || []).length }));
     const street = S.job?.address || (S.project || "").split(",")[0].trim();
     const row = { company_id: companyId, device_job_id: S.jobUid, event_id: isUuid(S.job?.id) ? S.job.id : null, title: S.job?.title || S.coc?.name || S.project || "Field job",
       project_address: street, job_date: S.job?.date || S.coc?.date || today(), notes: S.notes || "", photo_count: photoItems().length,
       data: { csz: S.job?.csz || "", full_address: S.project || "", client: S.job?.client || "", technician: S.coc?.tech || "", grid_ft: S.gridFt, samples,
-        legend: S.legend.filter((l) => l.label).map((l) => ({ color: l.color, label: l.label })), app: "ERMS Field", sent_at: new Date().toISOString() } };
+        legend: S.legend.filter((l) => l.label).map((l) => ({ color: l.color, label: l.label })), app: "ERMS Field", sent_at: new Date().toISOString(),
+        diagram: { v: 1, pages: S.pages, legend: S.legend, coc: { tat: S.coc?.tat, an: S.coc?.an, instr: S.coc?.instr, labNo: S.coc?.labNo } } } };
     const saved = await sbFetch("/rest/v1/field_jobs?on_conflict=company_id,device_job_id", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(row) });
     const id = saved?.[0]?.id; if (!id) throw { message: "ERMS didn't confirm the save." };
     const up = async (doc, name) => { const blob = doc.output("blob"); const path = `${companyId}/${id}/${name}`;
@@ -1209,10 +1237,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 setInterval(autoSend, 5 * 60 * 1000);
 if (S.sync?.busy) { S.sync.busy = false; }
 
-$("#newJob").onclick = () => ask("Start a new job?", "", "This clears the current diagram, samples, photo list and COC on this device. Type NEW to continue.", (v) => {
-  if (!/^new$/i.test((v || "").trim())) { hint("Nothing was cleared."); return; }
-  snapshot(); Object.assign(S, { project: "", pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], coc: {}, lastImport: "", seeded: true, job: null, notes: "", sync: null, jobUid: "fj_" + uid() + uid() });
-  S.activeColor = S.legend[0].id; save(); renderAll(); showTab("samples"); fit(); hint("New job started. Type the project address at the top."); $("#proj").focus(); });
+$("#newJob").onclick = () => { snapshot(); stashJob(); blankJob(); save(); renderAll(); showTab("samples"); fit();
+  hint("New job started. The previous one is saved: reopen it from Jobs → On this iPad."); $("#proj").focus(); };
 // ------------------------------------------------------------------ start (sample project so it opens mid-use)
 if (!IN_CLAUDE && !S.sampleCleared) { S.sampleCleared = true;
   if (!S.job && S.project === "Sample project – 123 Main St") Object.assign(S, { project: "", pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], coc: {}, notes: "" });
