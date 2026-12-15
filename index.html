@@ -89,7 +89,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
 #panel{width:330px;background:var(--bar);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 #panel.hide{display:none}
 .tabs{display:flex;border-bottom:1px solid var(--line)}
-.tabs button{flex:1;height:46px;padding:0 2px;font-size:13.5px;border:0;background:transparent;border-bottom:3px solid transparent;font-weight:600;color:var(--mute)}
+.tabs button{flex:1;height:46px;padding:0 1px;font-size:12.5px;border:0;background:transparent;border-bottom:3px solid transparent;font-weight:600;color:var(--mute)}
 .tabs button.on{color:var(--ink);border-color:var(--acc)}
 .pbody{overflow-y:auto;padding:12px;display:grid;gap:12px;align-content:start}
 .pbody h3{margin:4px 0 0;font-size:14px;color:var(--mute);font-weight:600}
@@ -111,12 +111,21 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
 <aside id="panel">
   <div class="tabs" role="tablist">
     <button data-tab="samples" class="on">Samples</button>
+    <button data-tab="notes">Notes</button>
     <button data-tab="legend">Legend</button>
     <button data-tab="photos">Photos</button>
     <button data-tab="coc">COC</button>
     <button data-tab="setup">Setup</button>
   </div>
   <div class="pbody" id="tab-samples"></div>
+  <div class="pbody" id="tab-notes" hidden>
+    <div class="row"><button class="btn" id="nStamp" type="button">+ Time stamp</button><span class="note" style="flex:1">Tap the mic on the keyboard to dictate.</span></div>
+    <textarea id="jobNotes" class="inp" rows="14" style="min-height:260px;font-size:16px;line-height:1.45" placeholder="Site conditions, who you met, access, anything for the report…"></textarea>
+    <h3>ERMS</h3>
+    <p class="note" id="syncNote"></p>
+    <button class="btn pri full" id="syncBtn" type="button">Send to ERMS</button>
+    <p class="note">Sends the notes, the sample list, the diagram and the photo pages to ERMS for the report. Sends again by itself whenever there's signal and something changed.</p>
+  </div>
   <div class="pbody" id="tab-legend" hidden></div>
   <div class="pbody" id="tab-photos" hidden>
     <p class="note">Photos linked to a sample print with its number and material. Site photos can be linked to a sample later, or left unlinked with your own caption.</p>
@@ -358,7 +367,7 @@ S.xrfAction = S.xrfAction ?? 1.0; S.myX = S.myX || { structure: [], component: [
 const P = () => S.pages[S.cur];
 let view = { x: 80, y: 60, z: 1 }, tool = "wall";
 let undoStack = [], redoStack = [];
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { hint("This device's storage is full: remove the floor plan photo or export and start a new project."); } };
+const save = () => { S.dirtyAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { hint("This device's storage is full: remove the floor plan photo or export and start a new project."); } };
 const snapshot = () => { undoStack.push(JSON.stringify(S)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; syncUndo(); };
 const restore = (j) => { S = JSON.parse(j); renderAll(); save(); };
 const syncUndo = () => { $("#undo").disabled = !undoStack.length; $("#redo").disabled = !redoStack.length; };
@@ -719,8 +728,8 @@ function applyXrf(rows, note) {
   save(); render(); renderSamples(); }
 
 // ------------------------------------------------------------------ panel
-function showTab(t) { if (t === "legend") renderLegend(); if (t === "photos") renderPhotoTab(); if (t === "coc") renderCoc(); document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-  for (const k of ["samples", "legend", "photos", "coc", "setup"]) $("#tab-" + k).hidden = k !== t; $("#panel").classList.remove("hide"); }
+function showTab(t) { if (t === "legend") renderLegend(); if (t === "photos") renderPhotoTab(); if (t === "notes") renderNotes(); if (t === "coc") renderCoc(); document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  for (const k of ["samples", "notes", "legend", "photos", "coc", "setup"]) $("#tab-" + k).hidden = k !== t; $("#panel").classList.remove("hide"); }
 document.querySelector(".tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); };
 $("#panelBtn").onclick = () => $("#panel").classList.toggle("hide");
 function renderSamples() { const all = S.pages.flatMap((pg, i) => pg.samples.map((s) => ({ s, i })));
@@ -821,9 +830,7 @@ async function sceneImage(pg, px) { const b = bounds(pg); if (!b) return null; c
   c.getContext("2d").drawImage(img, 0, 0); return { url: c.toDataURL("image/png"), w, h }; }
 async function symbolPng(sy) { const img = await loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(symbolSVG(sy, 96))), c = document.createElement("canvas"); c.width = c.height = 96;
   const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 96, 96); g.drawImage(img, 0, 0); return c.toDataURL("image/png"); }
-$("#pdfBtn").onclick = async () => {
-  const btn = $("#pdfBtn"); btn.disabled = true; hint("Building the PDF…");
-  try { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+async function buildDiagramDoc() { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
     const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "letter" }), W = 792, H = 612, M = 36; let first = true;
     const today = new Date().toLocaleDateString();
     for (const pg of S.pages) { const im = await sceneImage(pg, 2400); if (!im) continue; if (!first) doc.addPage(); first = false;
@@ -842,6 +849,10 @@ $("#pdfBtn").onclick = async () => {
       head(); for (const s of all) { if (y > H - M) { doc.addPage(); y = M + 10; head(); } let x = M;
         const vals = [s.num, s.type, [s.color, s.material].filter(Boolean).join(" "), s.location, s.condition, s.friability || autoFri(s.material), s.type === XRF ? (s.reading !== "" && s.reading != null ? `${s.reading} mg/cm²` : "") : s.qty ? `${s.qty} ${s.unit}` : ""];
         vals.forEach((v, i) => { const w = cols[i][1]; doc.text(doc.splitTextToSize(String(v || ""), w - 6)[0] || "", x, y); x += w; }); y += 16; } }
+    return doc; }
+$("#pdfBtn").onclick = async () => {
+  const btn = $("#pdfBtn"); btn.disabled = true; hint("Building the PDF…");
+  try { const doc = await buildDiagramDoc();
     const blob = doc.output("blob"), name = (S.project || "site-diagram").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, " ") + " - diagram.pdf";
     const r = await deliver(blob, name, { title: "Diagram PDF ready" }); hint(r === "saved" || r === "shared" ? "PDF ready." : "");
   } catch (e) { hint(e?.code === "declined" ? "Download cancelled." : "Couldn't make the PDF: " + (e.message || e.code || e)); }
@@ -881,8 +892,7 @@ const blobURL = (b) => new Promise((ok) => { const r = new FileReader(); r.onloa
 const fname = (t) => (S.project || "job").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, " ") + " - " + t + ".pdf";
 async function savePdf(doc, name) { const blob = doc.output("blob");
   await deliver(blob, name); return blob; }
-$("#phPdf").onclick = async () => { const btn = $("#phPdf"); btn.disabled = true; hint("Building the photo pages…");
-  try { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+async function buildPhotoDoc() { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
     const doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" }), W = 612, H = 792, M = 36, G = 14, cw = (W - 2 * M - G) / 2, top = M + 34, ch = (H - top - M - 2 * G) / 3, ih = ch - 40;
     const items = photoItems(), pages = Math.ceil(items.length / 6);
     for (let i = 0; i < items.length; i++) { const it = items[i], k = i % 6;
@@ -895,6 +905,9 @@ $("#phPdf").onclick = async () => { const btn = $("#phPdf"); btn.disabled = true
       doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.text(`Photo ${i + 1}: ${it.title}`, x, y + ih + 14);
       doc.setFont("helvetica", "normal"); doc.setFontSize(9); const line = [it.sub, it.loc].filter(Boolean).join(" · ");
       if (line) doc.text(doc.splitTextToSize(line, cw)[0], x, y + ih + 27); }
+    return items.length ? doc : null; }
+$("#phPdf").onclick = async () => { const btn = $("#phPdf"); btn.disabled = true; hint("Building the photo pages…");
+  try { const doc = await buildPhotoDoc(); if (!doc) { hint("No photos yet."); btn.disabled = false; return; }
     await savePdf(doc, fname("photos")); hint("Photo pages ready."); }
   catch (e) { hint(e?.code === "declined" ? "Download cancelled." : "Couldn't make the photo pages: " + (e.message || e.code || e)); }
   btn.disabled = false; };
@@ -1094,7 +1107,8 @@ function renderJobs() { const curId = S.job?.id;
   $("#jNote").textContent = jobsList.length ? `${jobsList.length} job${jobsList.length > 1 ? "s" : ""} · read from ERMS` : ""; }
 const jobHasWork = () => S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length || Object.keys(p.cells).length);
 function useJob(j) { const addr = [j.address, j.csz].filter(Boolean).join(", ");
-  if (S.job?.id !== j.id && jobHasWork()) { snapshot(); Object.assign(S, { pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], lastImport: "", seeded: true }); S.activeColor = S.legend[0].id; }
+  if (S.job?.id !== j.id) { if (jobHasWork()) { snapshot(); Object.assign(S, { pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], lastImport: "", seeded: true }); S.activeColor = S.legend[0].id; }
+    Object.assign(S, { notes: S.job ? "" : S.notes, sync: null, jobUid: "fj_" + uid() + uid() }); }
   S.job = { id: j.id, title: j.title, client: j.client, address: j.address, csz: j.csz, date: jobsFor };
   S.project = addr || j.title || ""; S.coc = { name: j.title || j.client || "", addr, date: jobsFor, tech: j.techs || K.tech || "", sigName: j.techs || K.tech || "" };
   save(); renderAll(); fit(); $("#jobs").hidden = true; showTab("samples"); hint(`Job loaded: ${j.title || addr}.`); }
@@ -1115,9 +1129,62 @@ $("#jobList").onclick = (e) => { if (e.target.id === "jRetry") { loadJobs(jobsFo
   pickPending = j; $("#jobList").innerHTML = `<p><b>Start ${esc(j.title || "this job")}?</b></p><p class="note">The diagram, samples and photo list now on this iPad (${esc(S.project || "untitled")}) will be cleared for the new job. Export its PDFs first if you need them.</p>
     <div class="acts"><button class="btn" id="jBack" type="button">Back</button><button class="btn pri" id="jGo" type="button">Start this job</button></div>`; };
 
+
+// ------------------------------------------------------------------ job notes + send to ERMS (field_jobs table; ERMS data only, never the CRM)
+S.notes = S.notes || ""; S.jobUid = S.jobUid || ("fj_" + uid() + uid());
+function renderNotes() { if (document.activeElement !== $("#jobNotes")) $("#jobNotes").value = S.notes || ""; syncLine(); }
+let notesT = 0;
+$("#jobNotes").addEventListener("input", (e) => { S.notes = e.target.value; clearTimeout(notesT); notesT = setTimeout(save, 400); });
+$("#nStamp").onclick = () => { const ta = $("#jobNotes"), t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), at = ta.selectionStart ?? ta.value.length;
+  const pre = ta.value.slice(0, at), ins = (pre && !pre.endsWith("\n") ? "\n" : "") + t + " – "; ta.value = pre + ins + ta.value.slice(at); ta.focus(); ta.selectionStart = ta.selectionEnd = at + ins.length; S.notes = ta.value; save(); };
+function syncLine() { const y = S.sync || {}, n = $("#syncNote"); if (!n) return;
+  if (IN_CLAUDE) { n.textContent = "Sending to ERMS works in the installed ERMS Field app (signed in with your ERMS login)."; $("#syncBtn").disabled = true; return; }
+  n.textContent = !auth ? "Sign in (Jobs button) to send this job to ERMS." : y.busy ? "Sending to ERMS…" : y.at ? `Sent to ERMS ${new Date(y.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` + ((S.dirtyAt || 0) > y.at ? " · changes since then" : " · up to date") + (y.err ? ` · last try failed: ${y.err}` : "")
+    : y.err ? "Not sent yet: " + y.err : "Not sent to ERMS yet."; $("#syncBtn").disabled = !!y.busy; }
+const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v || "");
+let companyId = null;
+async function sbFetch(path, opt = {}) { const h = { apikey: SB.key, Authorization: "Bearer " + (await token()), ...(opt.headers || {}) };
+  let r; try { r = await fetch(SB.url + path, { ...opt, headers: h }); } catch (e) { throw { code: "offline" }; }
+  if (r.status === 401) { auth = null; saveAuth(); throw { code: "signed_out" }; }
+  const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!r.ok) throw { code: "http", message: (j && (j.message || j.error || j.msg)) || `ERMS answered ${r.status}` }; return j; }
+async function sendToErms(quiet) {
+  if (IN_CLAUDE || !auth || (S.sync || {}).busy) return false;
+  const hasWork = S.pages.some((p) => p.walls.length || p.samples.length) || (S.notes || "").trim();
+  if (!hasWork) { if (!quiet) hint("Nothing to send yet."); return false; }
+  S.sync = { ...(S.sync || {}), busy: true, err: "" }; syncLine(); const started = Date.now();
+  try {
+    if (!companyId) { const m = await sbFetch(`/rest/v1/memberships?select=company_id&active=eq.true&user_id=eq.${encodeURIComponent(auth.uid)}`); companyId = m?.[0]?.company_id; if (!companyId) throw { message: "Your login isn't part of a company in ERMS." }; }
+    const samples = allSamples().map(({ s, pg }) => ({ num: s.num, type: s.type, material: s.material, color: s.color, location: s.location, floor: pg.name, condition: s.condition,
+      friability: s.friability || autoFri(s.material), qty: s.qty, unit: s.unit, notes: s.notes, reading: s.type === XRF ? s.reading : undefined, start: s.start, stop: s.stop, flow: s.flow, photos: (s.photos || []).length }));
+    const street = S.job?.address || (S.project || "").split(",")[0].trim();
+    const row = { company_id: companyId, device_job_id: S.jobUid, event_id: isUuid(S.job?.id) ? S.job.id : null, title: S.job?.title || S.coc?.name || S.project || "Field job",
+      project_address: street, job_date: S.job?.date || S.coc?.date || today(), notes: S.notes || "", photo_count: photoItems().length,
+      data: { csz: S.job?.csz || "", full_address: S.project || "", client: S.job?.client || "", technician: S.coc?.tech || "", grid_ft: S.gridFt, samples,
+        legend: S.legend.filter((l) => l.label).map((l) => ({ color: l.color, label: l.label })), app: "ERMS Field", sent_at: new Date().toISOString() } };
+    const saved = await sbFetch("/rest/v1/field_jobs?on_conflict=company_id,device_job_id", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(row) });
+    const id = saved?.[0]?.id; if (!id) throw { message: "ERMS didn't confirm the save." };
+    const up = async (doc, name) => { const blob = doc.output("blob"); const path = `${companyId}/${id}/${name}`;
+      await sbFetch(`/storage/v1/object/field-files/${path}`, { method: "POST", headers: { "Content-Type": "application/pdf", "x-upsert": "true" }, body: blob }); return path; };
+    const paths = {};
+    if (S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length)) paths.diagram_path = await up(await buildDiagramDoc(), "diagram.pdf");
+    const ph = await buildPhotoDoc(); paths.photos_path = ph ? await up(ph, "photos.pdf") : null;
+    await sbFetch(`/rest/v1/field_jobs?id=eq.${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(paths) });
+    S.sync = { at: started, id, err: "" }; save(); S.dirtyAt = started; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+    if (!quiet) hint("Sent to ERMS. It shows up as field notes when the report for this address is opened."); syncLine(); return true; }
+  catch (e) { const msg = e?.code === "offline" ? "no connection" : e?.code === "signed_out" ? "signed out" : (e?.message || e?.code || String(e));
+    S.sync = { ...(S.sync || {}), busy: false, err: msg }; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (x) {}
+    if (!quiet) hint(e?.code === "offline" ? "No connection. It will send by itself when there's signal." : e?.code === "signed_out" ? "Sign in again (Jobs button), then send." : "Couldn't send to ERMS: " + msg); syncLine(); return false; } }
+$("#syncBtn").onclick = () => sendToErms(false);
+const autoSend = () => { if (!IN_CLAUDE && auth && navigator.onLine && (S.dirtyAt || 0) > ((S.sync || {}).at || 0)) sendToErms(true); };
+window.addEventListener("online", autoSend);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") autoSend(); });
+setInterval(autoSend, 5 * 60 * 1000);
+if (S.sync?.busy) { S.sync.busy = false; }
+
 $("#newJob").onclick = () => ask("Start a new job?", "", "This clears the current diagram, samples, photo list and COC on this device. Type NEW to continue.", (v) => {
   if (!/^new$/i.test((v || "").trim())) { hint("Nothing was cleared."); return; }
-  snapshot(); Object.assign(S, { project: "", pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], coc: {}, lastImport: "", seeded: true, job: null });
+  snapshot(); Object.assign(S, { project: "", pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], coc: {}, lastImport: "", seeded: true, job: null, notes: "", sync: null, jobUid: "fj_" + uid() + uid() });
   S.activeColor = S.legend[0].id; save(); renderAll(); showTab("samples"); fit(); hint("New job started. Type the project address at the top."); $("#proj").focus(); });
 // ------------------------------------------------------------------ start (sample project so it opens mid-use)
 if (!S.pages.some((p) => p.walls.length || p.samples.length) && !S.seeded) {
