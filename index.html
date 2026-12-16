@@ -194,7 +194,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <h3>This page</h3>
     <div class="row"><input id="pageName" class="inp" style="flex:1" aria-label="Page name"><button class="btn" id="delPage">Delete page</button></div>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 10 (Dec 15, 2026)</p>
+    <p class="note">ERMS Field version 11 (Dec 16, 2026)</p>
   </div>
 </aside>
 </main>
@@ -376,10 +376,39 @@ if (S.askPhoto == null) S.askPhoto = true;
 S.xrfStart = S.xrfStart ?? 1;
 S.xrfAction = S.xrfAction ?? 1.0; S.myX = S.myX || { structure: [], component: [], substrate: [] };
 const P = () => S.pages[S.cur];
+// ------------------------------------------------------------------ durable storage
+// Jobs live in IndexedDB: far larger than localStorage (about 5 MB on an iPad, which filled up and silently
+// stopped saving) and kept by iPadOS for installed apps. localStorage is only a fallback copy.
+let sdb = null, storeBad = false;
+const SDB = () => sdb || (sdb = new Promise((ok, no) => { try { const r = indexedDB.open("erms-field-state", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } }));
+const idbPut = async (k, v) => { const d = await SDB(); return new Promise((ok, no) => { const t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k);
+  t.oncomplete = () => ok(true); t.onerror = () => no(t.error); t.onabort = () => no(t.error); }); };
+const idbGet = async (k) => { const d = await SDB(); return new Promise((ok) => { const r = d.transaction("kv").objectStore("kv").get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(undefined); }); };
+function storeOk(ok) { storeBad = !ok; let b = document.getElementById("storeWarn");
+  if (ok) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("div"); b.id = "storeWarn"; b.setAttribute("role", "alert");
+    b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:9999;background:#b42318;color:#fff;padding:10px 14px;font:600 15px system-ui;text-align:center";
+    document.body.appendChild(b); }
+  b.textContent = "This iPad could not save your work. Don't close ERMS Field: tap Send to ERMS now (or export the diagram PDF) so nothing is lost."; }
+function persistNow() { const txt = JSON.stringify(S); let lsOk = true;
+  try { localStorage.setItem(KEY, txt); } catch (e) { lsOk = false; }
+  idbPut("current", txt).then(() => storeOk(true)).catch(() => storeOk(lsOk)); }
+let SJ = (() => { try { return JSON.parse(localStorage.getItem("erms-field-saved-jobs") || "{}"); } catch (e) { return {}; } })();
+function writeJobs(all) { SJ = all; const txt = JSON.stringify(all); let lsOk = true;
+  idbPut("jobs", txt).then(() => { try { localStorage.removeItem("erms-field-saved-jobs"); } catch (e) {} storeOk(true); })
+    .catch(() => { try { localStorage.setItem("erms-field-saved-jobs", txt); } catch (e) { lsOk = false; } storeOk(lsOk); }); }
+const storeReady = (async () => { try {
+    if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+    const jobs = await idbGet("jobs"); if (jobs) { const j = JSON.parse(jobs); for (const [k, v] of Object.entries(j)) if (!SJ[k] || (v.at || 0) >= (SJ[k].at || 0)) SJ[k] = v; }
+    const cur = await idbGet("current"); if (cur) { const st = JSON.parse(cur);
+      if (st?.pages?.length && (st.dirtyAt || 0) > (S.dirtyAt || 0)) { S = st; S.activeColor = S.activeColor || S.legend?.[0]?.id; if (typeof renderAll === "function") { renderAll(); fit(); } } }
+    writeJobs(SJ);
+  } catch (e) {} })();
 let view = { x: 80, y: 60, z: 1 }, tool = "wall";
 let undoStack = [], redoStack = [];
 let stashT = 0;
-const save = () => { S.dirtyAt = Date.now(); clearTimeout(stashT); stashT = setTimeout(() => { try { stashJob(); } catch (e) {} }, 1500); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { hint("This device's storage is full: remove the floor plan photo or export and start a new project."); } };
+const save = () => { S.dirtyAt = Date.now(); clearTimeout(stashT); stashT = setTimeout(() => { try { stashJob(); } catch (e) {} }, 1500); persistNow(); };
 const snapshot = () => { undoStack.push(JSON.stringify(S)); if (undoStack.length > 80) undoStack.shift(); redoStack = []; syncUndo(); };
 const restore = (j) => { S = JSON.parse(j); renderAll(); save(); };
 const syncUndo = () => { $("#undo").disabled = !undoStack.length; $("#redo").disabled = !redoStack.length; };
@@ -833,7 +862,7 @@ async function sceneImage(pg, px) { const b = bounds(pg); if (!b) return null; c
   const src = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}" width="${px}" height="${Math.round(px * h / w)}" font-family="Helvetica,Arial,sans-serif">${grid}`
     + `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="#fff"/><rect x="${Math.floor(x0 / 5) * 5}" y="${Math.floor(y0 / 5) * 5}" width="${w + 10}" height="${h + 10}" fill="url(#b)"/>${body}</svg>`;
   const img = await loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(src)), c = document.createElement("canvas"); c.width = px; c.height = Math.round(px * h / w);
-  c.getContext("2d").drawImage(img, 0, 0); return { url: c.toDataURL("image/png"), w, h }; }
+  c.getContext("2d").drawImage(img, 0, 0); return { url: c.toDataURL("image/jpeg", 0.9), w, h }; }
 async function symbolPng(sy) { const img = await loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(symbolSVG(sy, 96))), c = document.createElement("canvas"); c.width = c.height = 96;
   const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 96, 96); g.drawImage(img, 0, 0); return c.toDataURL("image/png"); }
 async function buildDiagramDoc() { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
@@ -843,7 +872,7 @@ async function buildDiagramDoc() { await loadScript("https://cdnjs.cloudflare.co
       doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.text(S.project || "Site diagram", M, M + 6);
       doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.text(`${pg.name}  ·  ${today}  ·  Grid: 1 square = ${S.gridFt} ft`, M, M + 22);
       const used = S.legend.filter((l) => Object.values(pg.cells).includes(l.id)), syms = usedSymbols(pg), legW = used.length || syms.length ? 170 : 0, aw = W - 2 * M - legW - (legW ? 14 : 0), ah = H - M - (M + 34);
-      const k = Math.min(aw / im.w, ah / im.h), iw = im.w * k, ih = im.h * k; doc.addImage(im.url, "PNG", M, M + 34, iw, ih, undefined, "FAST"); doc.setDrawColor(150); doc.rect(M, M + 34, iw, ih);
+      const k = Math.min(aw / im.w, ah / im.h), iw = im.w * k, ih = im.h * k; doc.addImage(im.url, "JPEG", M, M + 34, iw, ih); doc.setDrawColor(150); doc.rect(M, M + 34, iw, ih);
       if (legW) { let y = M + 40; const lx = W - M - legW; doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text("Legend", lx, y); y += 14; doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
         for (const l of used) { const c = l.color.match(/\w\w/g).map((h) => parseInt(h, 16)); doc.setFillColor(...c); doc.rect(lx, y - 8, 14, 11, "F"); doc.text(doc.splitTextToSize(l.label || "(no label)", legW - 22), lx + 20, y); y += 18; }
         if (used.length && syms.length) y += 4;
@@ -1128,12 +1157,12 @@ async function useJob(j) { const addr = [j.address, j.csz].filter(Boolean).join(
 
 // ------------------------------------------------------------------ every job kept on this iPad (and in ERMS once sent), so it can be reopened and edited
 const SJ_KEY = "erms-field-saved-jobs", JOB_FIELDS = ["project", "pages", "cur", "legend", "activeColor", "sitePhotos", "coc", "notes", "sync", "jobUid", "job", "lastImport", "dirtyAt"];
-const savedJobs = () => { try { return JSON.parse(localStorage.getItem(SJ_KEY) || "{}"); } catch (e) { return {}; } };
+const savedJobs = () => SJ;
 const jobKey = () => S.job?.id || S.jobUid;
 function stashJob() { const has = jobHasWork() || (S.notes || "").trim() || S.job; if (!has) return;
   const all = savedJobs(), st = {}; for (const k of JOB_FIELDS) st[k] = S[k];
   all[jobKey()] = { at: Date.now(), title: S.job?.title || S.project || "Untitled job", project: S.project || "", date: S.job?.date || S.coc?.date || "", state: st };
-  try { localStorage.setItem(SJ_KEY, JSON.stringify(all)); } catch (e) { hint("This iPad is out of storage for saved jobs. Send jobs to ERMS, then remove old ones from this iPad."); } }
+  writeJobs(all); }
 function blankJob() { Object.assign(S, { project: "", pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], coc: {}, lastImport: "", seeded: true,
   job: null, notes: "", sync: null, jobUid: "fj_" + uid() + uid() }); S.activeColor = S.legend[0].id; }
 function restoreJob(st) { blankJob(); for (const k of JOB_FIELDS) if (st[k] !== undefined) S[k] = st[k]; if (!S.pages?.length) S.pages = [blankPage("Floor 1")]; S.cur = Math.min(S.cur || 0, S.pages.length - 1); }
@@ -1148,7 +1177,8 @@ async function switchTo(key, fresh) {   // key: scheduled job id or saved key; f
   const saved = savedJobs()[key];
   if (saved) { restoreJob(saved.state); hint(`Reopened ${saved.title}.`); }
   else { const fromErms = typeof key === "string" ? await jobFromErms(key) : null; blankJob(); if (fresh) fresh();
-    if (fromErms) { const keep = { job: S.job, project: S.project, coc: S.coc }; restoreJob({ ...fromErms, ...keep, coc: { ...keep.coc, ...(fromErms.coc || {}) } }); hint("Reopened this job's diagram from ERMS. Photos stay on the iPad that took them."); } }
+    if (fromErms) { const keep = { job: S.job, project: S.project, coc: S.coc }; restoreJob({ ...fromErms, ...keep, coc: { ...keep.coc, ...(fromErms.coc || {}) } }); hint("Reopened this job's diagram from ERMS. Photos stay on the iPad that took them."); }
+    else if (isUuid(key) && !navigator.onLine) hint("No signal, so this job's diagram couldn't be loaded from ERMS. If it was started on another iPad, reopen it once you have signal."); }
   save(); renderAll(); fit(); }
 function renderSavedJobs() { const all = savedJobs(), cur = jobKey(), list = Object.entries(all).filter(([k]) => k !== cur).sort((a, b) => b[1].at - a[1].at);
   const box = $("#jSaved"); if (!box) return;
@@ -1170,7 +1200,7 @@ $("#jobsBtn").onclick = () => { $("#jobs").hidden = false; renderSavedJobs(); lo
 $("#jSaved").onclick = (e) => { const r = e.target.closest("[data-rmsaved]"), o = e.target.closest("[data-saved]");
   if (r) { const k = r.dataset.rmsaved, j = savedJobs()[k]; if (!j) return;
     ask("Remove from this iPad?", "", `${j.title}: type REMOVE to delete it from this iPad. ${j.state?.sync?.at ? "It was sent to ERMS, so the ERMS copy stays." : "It was never sent to ERMS, so it will be gone."}`, (v) => {
-      if (!/^remove$/i.test((v || "").trim())) { hint("Nothing was removed."); return; } const all = savedJobs(); delete all[k]; try { localStorage.setItem(SJ_KEY, JSON.stringify(all)); } catch (x) {} renderSavedJobs(); hint("Removed from this iPad."); }); return; }
+      if (!/^remove$/i.test((v || "").trim())) { hint("Nothing was removed."); return; } const all = savedJobs(); delete all[k]; writeJobs(all); renderSavedJobs(); hint("Removed from this iPad."); }); return; }
   if (o) { switchTo(o.dataset.saved).then(() => { $("#jobs").hidden = true; showTab("samples"); }); } };
 $("#jClose").onclick = () => ($("#jobs").hidden = true);
 $("#jPrev").onclick = () => loadJobs(shiftDay(jobsFor || today(), -1)); $("#jNext").onclick = () => loadJobs(shiftDay(jobsFor || today(), 1)); $("#jToday").onclick = () => loadJobs(today());
@@ -1209,6 +1239,17 @@ async function sendToErms(quiet) {
   S.sync = { ...(S.sync || {}), busy: true, err: "" }; syncLine(); const started = Date.now();
   try {
     if (!companyId) { const m = await sbFetch(`/rest/v1/memberships?select=company_id&active=eq.true&user_id=eq.${encodeURIComponent(auth.uid)}`); companyId = m?.[0]?.company_id; if (!companyId) throw { message: "Your login isn't part of a company in ERMS." }; }
+    if (isUuid(S.job?.id) && !S.forceSend) { const more = await ermsHasMore();
+      if (more) { S.sync = { ...(S.sync || {}), busy: false, err: "ERMS has a fuller copy of this job, so this iPad's copy was not sent" }; persistNow(); syncLine();
+        if (quiet) { storeOk(true); hint("Not sent: ERMS has more of this job than this iPad. Tap Send to ERMS to choose what to keep."); return false; }
+        const L = localCounts(), R = more.c, when = new Date(Date.parse(more.row.updated_at)).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+        ask("ERMS has more of this job", "", `ERMS (sent ${when}) has ${R.pages} floor(s), ${R.walls} walls and ${R.samples} samples; this iPad has ${L.pages} floor(s), ${L.walls} walls and ${L.samples} samples. `
+          + "Type ERMS to load the ERMS copy onto this iPad (this iPad's version is kept under Jobs, On this iPad), or type REPLACE to send this iPad's version and replace the ERMS copy.", (v) => {
+            const a = (v || "").trim().toUpperCase();
+            if (a === "REPLACE") { S.forceSend = true; sendToErms(false).finally(() => { S.forceSend = false; }); }
+            else if (a === "ERMS") loadErmsCopy(more.row);
+            else hint("Nothing was sent or changed."); });
+        return false; } }
     const samples = allSamples().map(({ s, pg }) => ({ num: s.num, type: s.type, material: s.material, color: s.color, location: s.location, floor: pg.name, condition: s.condition,
       friability: s.friability || autoFri(s.material), qty: s.qty, unit: s.unit, notes: s.notes, result: s.type === XRF ? xrfText(s) : undefined, reading: s.type === XRF && s.reading ? s.reading : undefined, start: s.start, stop: s.stop, flow: s.flow, photos: (s.photos || []).length }));
     const street = S.job?.address || (S.project || "").split(",")[0].trim();
@@ -1224,13 +1265,33 @@ async function sendToErms(quiet) {
     const paths = {};
     if (S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length)) paths.diagram_path = await up(await buildDiagramDoc(), "diagram.pdf");
     const ph = await buildPhotoDoc(); paths.photos_path = ph ? await up(ph, "photos.pdf") : null;
-    await sbFetch(`/rest/v1/field_jobs?id=eq.${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(paths) });
-    S.sync = { at: started, id, err: "" }; save(); S.dirtyAt = started; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+    const done = await sbFetch(`/rest/v1/field_jobs?id=eq.${id}`, { method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(paths) });
+    S.sync = { at: started, id, err: "", srvAt: done?.[0]?.updated_at || saved?.[0]?.updated_at || "" }; save(); S.dirtyAt = started; persistNow(); stashJob();
     if (!quiet) hint("Sent to ERMS. It shows up as field notes when the report for this address is opened."); syncLine(); return true; }
   catch (e) { const msg = e?.code === "offline" ? "no connection" : e?.code === "signed_out" ? "signed out" : (e?.message || e?.code || String(e));
-    S.sync = { ...(S.sync || {}), busy: false, err: msg }; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (x) {}
+    S.sync = { ...(S.sync || {}), busy: false, err: msg }; persistNow();
     if (!quiet) hint(e?.code === "offline" ? "No connection. It will send by itself when there's signal." : e?.code === "signed_out" ? "Sign in again (Jobs button), then send." : "Couldn't send to ERMS: " + msg); syncLine(); return false; } }
 $("#syncBtn").onclick = () => sendToErms(false);
+// ------------------------------------------------------------------ never replace a fuller ERMS copy with a smaller one without asking
+function countsOf(pages, samples) { pages = pages || []; return { pages: pages.length, walls: pages.reduce((n, p) => n + (p.walls || []).length, 0),
+  samples: samples != null ? samples.length : pages.reduce((n, p) => n + (p.samples || []).length, 0) }; }
+const localCounts = () => countsOf(S.pages);
+async function ermsHasMore() {
+  const rows = await sbFetch(`/rest/v1/field_jobs?select=device_job_id,updated_at,notes,diagram:data->diagram,samples:data->samples&event_id=eq.${S.job.id}&order=updated_at.desc`);
+  const L = localCounts(), mine = Date.parse(S.sync?.srvAt || "") || 0; let best = null;
+  for (const r of rows || []) { const c = countsOf(r.diagram?.pages, r.samples);
+    if (mine && Date.parse(r.updated_at) <= mine) continue;      // nothing newer than this iPad's own last send (server time)
+    if (c.pages > L.pages || c.walls > L.walls || c.samples > L.samples) { if (!best || c.walls + c.samples * 3 > best.c.walls + best.c.samples * 3) best = { row: r, c }; } }
+  return best; }
+function loadErmsCopy(r) { const d = r.diagram || {}; if (!d.pages?.length) { hint("The ERMS copy has no diagram to load."); return; }
+  snapshot(); const all = savedJobs(), st = {}; for (const k of JOB_FIELDS) st[k] = S[k];
+  st.job = null; st.sync = null; st.jobUid = "fj_copy_" + uid() + uid();
+  all[st.jobUid] = { at: Date.now(), title: (S.job?.title || S.project || "Job") + " (this iPad's version)", project: S.project || "", date: S.job?.date || "", state: st }; writeJobs(all);
+  const keep = { job: S.job, project: S.project, coc: S.coc, sitePhotos: S.sitePhotos };
+  restoreJob({ pages: d.pages.map((pg) => ({ ...blankPage(pg.name || "Floor"), ...pg, walls: pg.walls || [], rooms: pg.rooms || [], samples: pg.samples || [], features: pg.features || [], cells: pg.cells || {} })), legend: d.legend?.length ? d.legend : S.legend, cur: 0, notes: r.notes || S.notes || "", jobUid: r.device_job_id,
+    sync: { at: Date.parse(r.updated_at) || Date.now(), err: "" }, dirtyAt: 0, ...keep, coc: { ...(keep.coc || {}), ...(d.coc || {}) } });
+  save(); S.dirtyAt = S.sync.at; persistNow(); stashJob(); renderAll(); fit();
+  hint("Loaded the ERMS copy. This iPad's previous version is kept under Jobs, On this iPad."); }
 const autoSend = () => { if (!IN_CLAUDE && auth && navigator.onLine && (S.dirtyAt || 0) > ((S.sync || {}).at || 0)) sendToErms(true); };
 window.addEventListener("online", autoSend);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") autoSend(); });
