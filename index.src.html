@@ -21,6 +21,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Inter",system
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.replist{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:4px 0}.replist label{display:flex;gap:6px;align-items:center;font-size:14px}
+#repBtn.need{border-color:#e0a100;color:#e0a100}
 </style>
 </head>
 <body>
@@ -44,6 +46,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
   <input id="proj" class="inp" placeholder="Project address" aria-label="Project">
   <select id="pageSel" class="inp" aria-label="Floor / page"></select>
   <button class="btn" id="addPage" title="Add a floor or page">+ Floor</button>
+  <button class="btn" id="repBtn" title="Which ERMS report this page's diagram goes to">Report: choose</button>
   <button class="btn" id="undo" title="Undo">↶</button>
   <button class="btn" id="redo" title="Redo">↷</button>
   <button class="btn" id="panelBtn">Panel</button>
@@ -193,8 +196,11 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     </div>
     <h3>This page</h3>
     <div class="row"><input id="pageName" class="inp" style="flex:1" aria-label="Page name"><button class="btn" id="delPage">Delete page</button></div>
+    <h3>Goes to these ERMS reports</h3>
+    <div id="repList" class="replist"></div>
+    <p class="note">This page's diagram, its samples and their photos only show up in the reports ticked here.</p>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 11 (Dec 16, 2026)</p>
+    <p class="note">ERMS Field version 12 (Dec 19, 2026)</p>
   </div>
 </aside>
 </main>
@@ -366,7 +372,12 @@ const XLIST = {
 const XCOND = ["Intact", "Fair", "Poor"];
 
 // ------------------------------------------------------------------ state
-const blankPage = (n) => ({ id: uid(), name: n, walls: [], rooms: [], samples: [], features: [], cells: {}, bg: null });
+const blankPage = (n, reports) => ({ id: uid(), name: n, walls: [], rooms: [], samples: [], features: [], cells: {}, bg: null, reports: reports || [] });
+// Which ERMS report module(s) a page's diagram (and its samples and photos) belongs to.
+const REPORTS = [["ASB_WRITER", "Asbestos Inspection"], ["CLEAR", "Asbestos Clearance"], ["LEAD_WRITER", "Lead Inspection"], ["LEAD_CLEAR", "Lead Clearance"],
+  ["SOIL_LEAD", "Lead in Soil"], ["IAQ", "IAQ Fungal"], ["IAQ_PART", "IAQ Particulate"], ["DUST", "Dust Characterization"], ["COMBUSTION", "Combustion By-Products"],
+  ["LEGIONELLA", "Legionella"], ["CAM17", "CAM 17 Metals"], ["PCB", "PCB"], ["TO15", "TO-15 VOC"]];
+const repName = (k) => (REPORTS.find((r) => r[0] === k) || [k, k])[1];
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { S = null; }
 if (!S || !Array.isArray(S.pages) || !S.pages.length) {
@@ -374,7 +385,7 @@ if (!S || !Array.isArray(S.pages) || !S.pages.length) {
     gridFt: 1, snapAngle: true, num: { mode: "seq", prefix: "", pad: 0, start: 1 }, myMaterials: [] };
 }
 S.activeColor = S.activeColor || S.legend[0]?.id;
-for (const pg of S.pages) { pg.features = pg.features || [];
+for (const pg of S.pages) { pg.features = pg.features || []; pg.reports = pg.reports || [];
   if (!S.featV2) for (const f of pg.features) if (!["door", "dbldoor", "window", "stairs"].includes(f.kind) && FEATS[f.kind]) f.w = FEATS[f.kind][1]; }
 S.featV2 = true;
 if (S.askPhoto == null) S.askPhoto = true;
@@ -808,9 +819,15 @@ $("#tab-legend").onclick = (e) => { const b = e.target.closest("button"); if (!b
   if (b.dataset.del) { if (S.legend.length < 2) return; snapshot(); S.legend = S.legend.filter((l) => l.id !== b.dataset.del); if (S.activeColor === b.dataset.del) S.activeColor = S.legend[0].id; }
   save(); renderLegend(); render(); };
 $("#tab-legend").oninput = (e) => { const id = e.target.dataset.lab; if (!id) return; S.legend.find((l) => l.id === id).label = e.target.value; save(); };
-function renderPages() { $("#pageSel").innerHTML = S.pages.map((p, i) => `<option value="${i}" ${i === S.cur ? "selected" : ""}>${esc(p.name)}</option>`).join(""); $("#pageName").value = P().name; renderBg(); }
+function renderPages() { $("#pageSel").innerHTML = S.pages.map((p, i) => `<option value="${i}" ${i === S.cur ? "selected" : ""}>${esc(p.name)}</option>`).join(""); $("#pageName").value = P().name; renderBg(); renderReports(); }
+function renderReports() { const r = P().reports || [], b = $("#repBtn");
+  b.textContent = r.length ? "Report: " + (r.length === 1 ? repName(r[0]) : r.length + " reports") : "Report: choose"; b.classList.toggle("need", !r.length);
+  $("#repList").innerHTML = REPORTS.map(([k, n]) => `<label><input type="checkbox" data-rep="${k}" ${r.includes(k) ? "checked" : ""}> ${esc(n)}</label>`).join(""); }
+$("#repList").onchange = (e) => { const k = e.target.dataset.rep; if (!k) return; const r = new Set(P().reports || []); e.target.checked ? r.add(k) : r.delete(k);
+  P().reports = REPORTS.map((x) => x[0]).filter((x) => r.has(x)); save(); renderReports(); };
+$("#repBtn").onclick = () => { $("#panel").classList.remove("hide"); showTab("setup"); setTimeout(() => $("#repList").scrollIntoView({ behavior: "smooth", block: "center" }), 50); };
 $("#pageSel").onchange = (e) => { S.cur = +e.target.value; sel = null; save(); renderAll(); fit(); };
-$("#addPage").onclick = () => ask("New floor / page name", "Floor " + (S.pages.length + 1), "", (v) => { if (!v) return; snapshot(); S.pages.push(blankPage(v)); S.cur = S.pages.length - 1; save(); renderAll(); });
+$("#addPage").onclick = () => ask("New floor / page name", "Floor " + (S.pages.length + 1), "", (v) => { if (!v) return; snapshot(); S.pages.push(blankPage(v, [...(P().reports || [])])); S.cur = S.pages.length - 1; save(); renderAll(); });
 $("#pageName").oninput = (e) => { P().name = e.target.value; save(); $("#pageSel").options[S.cur].textContent = e.target.value; };
 $("#delPage").onclick = () => { if (S.pages.length < 2) { hint("A project needs at least one page."); return; } ask("Delete this page?", P().name, "Type the page name to confirm.", (v) => { if (v !== P().name) return; snapshot(); S.pages.splice(S.cur, 1); S.cur = 0; save(); renderAll(); }); };
 function renderSetup() { $("#xStart").value = S.xrfStart; $("#askPhoto").checked = S.askPhoto; $("#gridFt").value = S.gridFt; $("#snapAngle").checked = S.snapAngle; $("#numMode").value = S.num.mode; $("#numPrefix").value = S.num.prefix; $("#numPad").value = S.num.pad; $("#numStart").value = S.num.start; $("#prefRow").hidden = S.num.mode !== "prefix"; $("#proj").value = S.project; }
@@ -870,10 +887,10 @@ async function sceneImage(pg, px) { const b = bounds(pg); if (!b) return null; c
   c.getContext("2d").drawImage(img, 0, 0); return { url: c.toDataURL("image/jpeg", 0.9), w, h }; }
 async function symbolPng(sy) { const img = await loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(symbolSVG(sy, 96))), c = document.createElement("canvas"); c.width = c.height = 96;
   const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, 96, 96); g.drawImage(img, 0, 0); return c.toDataURL("image/png"); }
-async function buildDiagramDoc() { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+async function buildDiagramDoc(only) { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
     const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "letter" }), W = 792, H = 612, M = 36; let first = true;
     const today = new Date().toLocaleDateString();
-    for (const pg of S.pages) { const im = await sceneImage(pg, 2400); if (!im) continue; if (!first) doc.addPage(); first = false;
+    for (const pg of only || S.pages) { const im = await sceneImage(pg, 2400); if (!im) continue; if (!first) doc.addPage(); first = false;
       doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.text(S.project || "Site diagram", M, M + 6);
       doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.text(`${pg.name}  ·  ${today}  ·  Grid: 1 square = ${S.gridFt} ft`, M, M + 22);
       const used = S.legend.filter((l) => Object.values(pg.cells).includes(l.id)), syms = usedSymbols(pg), legW = used.length || syms.length ? 170 : 0, aw = W - 2 * M - legW - (legW ? 14 : 0), ah = H - M - (M + 34);
@@ -898,8 +915,8 @@ S.sitePhotos = S.sitePhotos || [];
 const allSamples = () => S.pages.flatMap((pg) => pg.samples.map((s) => ({ s, pg })))
   .sort((a, b) => { const x = numVal(a.s.num), y = numVal(b.s.num); return x != null && y != null ? x - y : String(a.s.num).localeCompare(String(b.s.num), undefined, { numeric: true }); });
 const matText = (s) => [s.color, s.material].filter(Boolean).join(" ");
-function photoItems() { const out = [];
-  for (const { s, pg } of allSamples()) for (const id of s.photos || []) out.push({ id, s, title: s.type === XRF ? `XRF #${s.num}` : `Sample ${s.num}`, sub: s.type === XRF ? (xrfText(s) || "XRF reading") : matText(s) || "Material not set", loc: [s.location, S.pages.length > 1 ? pg.name : ""].filter(Boolean).join(" · ") });
+function photoItems(only) { const out = [];
+  for (const { s, pg } of allSamples()) if (!only || only.includes(pg)) for (const id of s.photos || []) out.push({ id, s, title: s.type === XRF ? `XRF #${s.num}` : `Sample ${s.num}`, sub: s.type === XRF ? (xrfText(s) || "XRF reading") : matText(s) || "Material not set", loc: [s.location, S.pages.length > 1 ? pg.name : ""].filter(Boolean).join(" · ") });
   for (const p of S.sitePhotos) out.push({ id: p.id, site: p, title: p.caption || "Site photo", sub: "", loc: "" });
   return out; }
 $("#sitePh").onclick = () => { siteMode = true; photoFor = null; $("#photoIn").click(); };
@@ -926,9 +943,9 @@ const blobURL = (b) => new Promise((ok) => { const r = new FileReader(); r.onloa
 const fname = (t) => (S.project || "job").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, " ") + " - " + t + ".pdf";
 async function savePdf(doc, name) { const blob = doc.output("blob");
   await deliver(blob, name); return blob; }
-async function buildPhotoDoc() { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+async function buildPhotoDoc(only) { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
     const doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" }), W = 612, H = 792, M = 36, G = 14, cw = (W - 2 * M - G) / 2, top = M + 34, ch = (H - top - M - 2 * G) / 3, ih = ch - 40;
-    const items = photoItems(), pages = Math.ceil(items.length / 6);
+    const items = photoItems(only), pages = Math.ceil(items.length / 6);
     for (let i = 0; i < items.length; i++) { const it = items[i], k = i % 6;
       if (k === 0) { if (i) doc.addPage(); doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.text("Photo log", M, M + 6);
         doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.text(`${S.project || ""}   ·   page ${i / 6 + 1} of ${pages}`, M, M + 21); }
@@ -1256,7 +1273,7 @@ async function sendToErms(quiet) {
             else hint("Nothing was sent or changed."); });
         return false; } }
     const samples = allSamples().map(({ s, pg }) => ({ num: s.num, type: s.type, material: s.material, color: s.color, location: s.location, floor: pg.name, condition: s.condition,
-      friability: s.friability || autoFri(s.material), qty: s.qty, unit: s.unit, notes: s.notes, result: s.type === XRF ? xrfText(s) : undefined, reading: s.type === XRF && s.reading ? s.reading : undefined, start: s.start, stop: s.stop, flow: s.flow, photos: (s.photos || []).length }));
+      friability: s.friability || autoFri(s.material), qty: s.qty, unit: s.unit, notes: s.notes, result: s.type === XRF ? xrfText(s) : undefined, reading: s.type === XRF && s.reading ? s.reading : undefined, start: s.start, stop: s.stop, flow: s.flow, photos: (s.photos || []).length, reports: pg.reports || [] }));
     const street = S.job?.address || (S.project || "").split(",")[0].trim();
     const row = { company_id: companyId, device_job_id: S.jobUid, event_id: isUuid(S.job?.id) ? S.job.id : null, title: S.job?.title || S.coc?.name || S.project || "Field job",
       project_address: street, job_date: S.job?.date || S.coc?.date || today(), notes: S.notes || "", photo_count: photoItems().length,
@@ -1268,11 +1285,23 @@ async function sendToErms(quiet) {
     const up = async (doc, name) => { const blob = doc.output("blob"); const path = `${companyId}/${id}/${name}`;
       await sbFetch(`/storage/v1/object/field-files/${path}`, { method: "POST", headers: { "Content-Type": "application/pdf", "x-upsert": "true" }, body: blob }); return path; };
     const paths = {}, stamp = new Date().toISOString().replace(/[:.]/g, "-");   // a new file each send: earlier versions are kept
-    if (S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length)) paths.diagram_path = await up(await buildDiagramDoc(), `diagram-${stamp}.pdf`);
+    const drawn = (p) => p.walls.length || p.samples.length || (p.features || []).length;
+    if (S.pages.some(drawn)) paths.diagram_path = await up(await buildDiagramDoc(), `diagram-${stamp}.pdf`);   // every page (older ERMS)
     const ph = await buildPhotoDoc(); paths.photos_path = ph ? await up(ph, `photos-${stamp}.pdf`) : null;
+    // One diagram and one photo log per ERMS report, from the pages ticked for it; pages with no report ticked go to "untagged".
+    const groups = {};
+    for (const pg of S.pages) for (const k of (pg.reports && pg.reports.length ? pg.reports : ["_untagged"])) (groups[k] = groups[k] || []).push(pg);
+    const byReport = {};
+    for (const [k, pgs] of Object.entries(groups)) { const e = {};
+      if (pgs.some(drawn)) e.diagram_path = await up(await buildDiagramDoc(pgs.filter(drawn)), `diagram-${k}-${stamp}.pdf`);
+      const pd = photoItems(pgs).length ? await buildPhotoDoc(pgs) : null; if (pd) e.photos_path = await up(pd, `photos-${k}-${stamp}.pdf`);
+      e.pages = pgs.map((p) => p.name); e.photo_count = photoItems(pgs).length; byReport[k] = e; }
+    paths.data = { ...row.data, reports: byReport };
     const done = await sbFetch(`/rest/v1/field_jobs?id=eq.${id}`, { method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(paths) });
     S.sync = { at: started, id, err: "", srvAt: done?.[0]?.updated_at || saved?.[0]?.updated_at || "" }; save(); S.dirtyAt = started; persistNow(); stashJob();
-    if (!quiet) hint("Sent to ERMS. It shows up as field notes when the report for this address is opened."); syncLine(); return true; }
+    const loose = S.pages.filter((p) => drawn(p) && !(p.reports || []).length).map((p) => p.name);
+    if (!quiet) hint(loose.length ? `Sent to ERMS. No report is ticked for ${loose.join(", ")}: tap "Report: choose" so it only goes to the right report.`
+      : "Sent to ERMS. Each page shows up only in the reports ticked for it."); syncLine(); return true; }
   catch (e) { const msg = e?.code === "offline" ? "no connection" : e?.code === "signed_out" ? "signed out" : (e?.message || e?.code || String(e));
     S.sync = { ...(S.sync || {}), busy: false, err: msg }; persistNow();
     if (!quiet) hint(e?.code === "offline" ? "No connection. It will send by itself when there's signal." : e?.code === "signed_out" ? "Sign in again (Jobs button), then send." : "Couldn't send to ERMS: " + msg); syncLine(); return false; } }
@@ -1299,6 +1328,17 @@ function loadErmsCopy(r) { const d = r.diagram || {}; if (!d.pages?.length) { hi
   hint("Loaded the ERMS copy. This iPad's previous version is kept under Jobs, On this iPad."); }
 const autoSend = () => { if (!IN_CLAUDE && auth && navigator.onLine && (S.dirtyAt || 0) > ((S.sync || {}).at || 0)) sendToErms(true); };
 window.addEventListener("online", autoSend);
+// Keep the schedule on this iPad: every 5 minutes with signal (and when the app comes back to the screen or signal returns),
+// quietly download today's and the next two days' jobs, so they're there at a site with no signal.
+let prefetchAt = 0;
+async function prefetchJobs() { if (IN_CLAUDE || !auth || !navigator.onLine || Date.now() - prefetchAt < 60 * 1000) return; prefetchAt = Date.now();
+  for (const d of [today(), shiftDay(today(), 1), shiftDay(today(), 2)]) {
+    try { const list = await restJobs(d); if (!$("#jobs").hidden && jobsFor === d) { jobsList = list; renderJobs(); } }
+    catch (e) { if (e?.code === "offline" || e?.code === "signed_out") break; } } }
+setInterval(prefetchJobs, 5 * 60 * 1000);
+window.addEventListener("online", prefetchJobs);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) prefetchJobs(); });
+setTimeout(prefetchJobs, 4000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") autoSend(); });
 setInterval(autoSend, 5 * 60 * 1000);
 if (S.sync?.busy) { S.sync.busy = false; }

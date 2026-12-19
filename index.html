@@ -22,6 +22,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Inter",system
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.replist{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:4px 0}.replist label{display:flex;gap:6px;align-items:center;font-size:14px}
+#repBtn.need{border-color:#e0a100;color:#e0a100}
 </style>
 </head>
 <body>
@@ -45,6 +47,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
   <input id="proj" class="inp" placeholder="Project address" aria-label="Project">
   <select id="pageSel" class="inp" aria-label="Floor / page"></select>
   <button class="btn" id="addPage" title="Add a floor or page">+ Floor</button>
+  <button class="btn" id="repBtn" title="Which ERMS report this page's diagram goes to">Report: choose</button>
   <button class="btn" id="undo" title="Undo">↶</button>
   <button class="btn" id="redo" title="Redo">↷</button>
   <button class="btn" id="panelBtn">Panel</button>
@@ -194,8 +197,11 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     </div>
     <h3>This page</h3>
     <div class="row"><input id="pageName" class="inp" style="flex:1" aria-label="Page name"><button class="btn" id="delPage">Delete page</button></div>
+    <h3>Goes to these ERMS reports</h3>
+    <div id="repList" class="replist"></div>
+    <p class="note">This page's diagram, its samples and their photos only show up in the reports ticked here.</p>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 11 (Dec 16, 2026)</p>
+    <p class="note">ERMS Field version 12 (Dec 19, 2026)</p>
   </div>
 </aside>
 </main>
@@ -958,6 +964,12 @@ var _a, _b, _c, _d, _e;
     $("#pageSel").innerHTML = S.pages.map((p, i) => `<option value="${i}" ${i === S.cur ? "selected" : ""}>${esc(p.name)}</option>`).join("");
     $("#pageName").value = P().name;
     renderBg2();
+    renderReports2();
+  }, renderReports2 = function() {
+    const r = P().reports || [], b = $("#repBtn");
+    b.textContent = r.length ? "Report: " + (r.length === 1 ? repName(r[0]) : r.length + " reports") : "Report: choose";
+    b.classList.toggle("need", !r.length);
+    $("#repList").innerHTML = REPORTS.map(([k, n]) => `<label><input type="checkbox" data-rep="${k}" ${r.includes(k) ? "checked" : ""}> ${esc(n)}</label>`).join("");
   }, renderSetup2 = function() {
     $("#xStart").value = S.xrfStart;
     $("#askPhoto").checked = S.askPhoto;
@@ -976,9 +988,9 @@ var _a, _b, _c, _d, _e;
     $("#bgW").value = b.w;
     $("#bgWv").textContent = Math.round(b.w * S.gridFt) + " ft";
     $("#bgO").value = b.o;
-  }, photoItems2 = function() {
+  }, photoItems2 = function(only) {
     const out = [];
-    for (const { s, pg } of allSamples()) for (const id of s.photos || []) out.push({ id, s, title: s.type === XRF ? `XRF #${s.num}` : `Sample ${s.num}`, sub: s.type === XRF ? xrfText(s) || "XRF reading" : matText(s) || "Material not set", loc: [s.location, S.pages.length > 1 ? pg.name : ""].filter(Boolean).join(" \xB7 ") });
+    for (const { s, pg } of allSamples()) if (!only || only.includes(pg)) for (const id of s.photos || []) out.push({ id, s, title: s.type === XRF ? `XRF #${s.num}` : `Sample ${s.num}`, sub: s.type === XRF ? xrfText(s) || "XRF reading" : matText(s) || "Material not set", loc: [s.location, S.pages.length > 1 ? pg.name : ""].filter(Boolean).join(" \xB7 ") });
     for (const p of S.sitePhotos) out.push({ id: p.id, site: p, title: p.caption || "Site photo", sub: "", loc: "" });
     return out;
   }, C2 = function() {
@@ -1194,7 +1206,7 @@ var _a, _b, _c, _d, _e;
     fit2();
     hint2("Loaded the ERMS copy. This iPad's previous version is kept under Jobs, On this iPad.");
   };
-  var featSVG = featSVG2, wallSnap = wallSnap2, storeOk = storeOk2, persistNow = persistNow2, writeJobs = writeJobs2, setTool = setTool2, hint = hint2, toW = toW2, ends = ends2, snapPt = snapPt2, angleSnap = angleSnap2, qpt = qpt2, wallDist = wallDist2, hitTest = hitTest2, nearestRoom = nearestRoom2, fmtNum = fmtNum2, nextXrf = nextXrf2, nextNum = nextNum2, wallPath = wallPath2, sceneSVG = sceneSVG2, render = render2, renderAll = renderAll2, endPtr = endPtr2, setToolSilently = setToolSilently2, renameRoom = renameRoom2, zoomBy = zoomBy2, bounds = bounds2, fit = fit2, paintAt = paintAt2, syncType = syncType2, airVol = airVol2, xrfChips = xrfChips2, openSheet = openSheet2, mats = mats2, closeSheet = closeSheet2, ask = ask2, syncSelBar = syncSelBar2, parseXrfPages = parseXrfPages2, parseXrfCsv = parseXrfCsv2, applyXrf = applyXrf2, showTab = showTab2, renderSamples = renderSamples2, usedSymbols = usedSymbols2, symbolSVG = symbolSVG2, renderLegend = renderLegend2, renderPages = renderPages2, renderSetup = renderSetup2, renderBg = renderBg2, photoItems = photoItems2, C = C2, analyses = analyses2, renderCoc = renderCoc2, drawSig = drawSig2, deliver = deliver2, showAcct = showAcct2, signInForm = signInForm2, parseRows = parseRows2, jobMsg = jobMsg2, renderJobs = renderJobs2, stashJob = stashJob2, blankJob = blankJob2, restoreJob = restoreJob2, renderSavedJobs = renderSavedJobs2, gate = gate2, renderNotes = renderNotes2, syncLine = syncLine2, countsOf = countsOf2, loadErmsCopy = loadErmsCopy2;
+  var featSVG = featSVG2, wallSnap = wallSnap2, storeOk = storeOk2, persistNow = persistNow2, writeJobs = writeJobs2, setTool = setTool2, hint = hint2, toW = toW2, ends = ends2, snapPt = snapPt2, angleSnap = angleSnap2, qpt = qpt2, wallDist = wallDist2, hitTest = hitTest2, nearestRoom = nearestRoom2, fmtNum = fmtNum2, nextXrf = nextXrf2, nextNum = nextNum2, wallPath = wallPath2, sceneSVG = sceneSVG2, render = render2, renderAll = renderAll2, endPtr = endPtr2, setToolSilently = setToolSilently2, renameRoom = renameRoom2, zoomBy = zoomBy2, bounds = bounds2, fit = fit2, paintAt = paintAt2, syncType = syncType2, airVol = airVol2, xrfChips = xrfChips2, openSheet = openSheet2, mats = mats2, closeSheet = closeSheet2, ask = ask2, syncSelBar = syncSelBar2, parseXrfPages = parseXrfPages2, parseXrfCsv = parseXrfCsv2, applyXrf = applyXrf2, showTab = showTab2, renderSamples = renderSamples2, usedSymbols = usedSymbols2, symbolSVG = symbolSVG2, renderLegend = renderLegend2, renderPages = renderPages2, renderReports = renderReports2, renderSetup = renderSetup2, renderBg = renderBg2, photoItems = photoItems2, C = C2, analyses = analyses2, renderCoc = renderCoc2, drawSig = drawSig2, deliver = deliver2, showAcct = showAcct2, signInForm = signInForm2, parseRows = parseRows2, jobMsg = jobMsg2, renderJobs = renderJobs2, stashJob = stashJob2, blankJob = blankJob2, restoreJob = restoreJob2, renderSavedJobs = renderSavedJobs2, gate = gate2, renderNotes = renderNotes2, syncLine = syncLine2, countsOf = countsOf2, loadErmsCopy = loadErmsCopy2;
   if (!("PointerEvent" in window)) throw new Error("This iPad's Safari is too old for ERMS Field (needs iPadOS 13 or newer).");
   (_a = document.getElementById("oldIos")) == null ? void 0 : _a.remove();
   const $ = (s) => document.querySelector(s);
@@ -1280,7 +1292,23 @@ var _a, _b, _c, _d, _e;
     substrate: ["Drywall", "Plaster", "Wood", "Metal", "Concrete", "Brick", "Block", "Ceramic", "Porcelain", "Plastic", "Stucco"]
   };
   const XCOND = ["Intact", "Fair", "Poor"];
-  const blankPage = (n) => ({ id: uid(), name: n, walls: [], rooms: [], samples: [], features: [], cells: {}, bg: null });
+  const blankPage = (n, reports) => ({ id: uid(), name: n, walls: [], rooms: [], samples: [], features: [], cells: {}, bg: null, reports: reports || [] });
+  const REPORTS = [
+    ["ASB_WRITER", "Asbestos Inspection"],
+    ["CLEAR", "Asbestos Clearance"],
+    ["LEAD_WRITER", "Lead Inspection"],
+    ["LEAD_CLEAR", "Lead Clearance"],
+    ["SOIL_LEAD", "Lead in Soil"],
+    ["IAQ", "IAQ Fungal"],
+    ["IAQ_PART", "IAQ Particulate"],
+    ["DUST", "Dust Characterization"],
+    ["COMBUSTION", "Combustion By-Products"],
+    ["LEGIONELLA", "Legionella"],
+    ["CAM17", "CAM 17 Metals"],
+    ["PCB", "PCB"],
+    ["TO15", "TO-15 VOC"]
+  ];
+  const repName = (k) => (REPORTS.find((r) => r[0] === k) || [k, k])[1];
   let S;
   try {
     S = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -1303,6 +1331,7 @@ var _a, _b, _c, _d, _e;
   S.activeColor = S.activeColor || ((_b = S.legend[0]) == null ? void 0 : _b.id);
   for (const pg of S.pages) {
     pg.features = pg.features || [];
+    pg.reports = pg.reports || [];
     if (!S.featV2) {
       for (const f of pg.features) if (!["door", "dbldoor", "window", "stairs"].includes(f.kind) && FEATS[f.kind]) f.w = FEATS[f.kind][1];
     }
@@ -1891,6 +1920,20 @@ var _a, _b, _c, _d, _e;
     S.legend.find((l) => l.id === id).label = e.target.value;
     save();
   };
+  $("#repList").onchange = (e) => {
+    const k = e.target.dataset.rep;
+    if (!k) return;
+    const r = new Set(P().reports || []);
+    e.target.checked ? r.add(k) : r.delete(k);
+    P().reports = REPORTS.map((x) => x[0]).filter((x) => r.has(x));
+    save();
+    renderReports2();
+  };
+  $("#repBtn").onclick = () => {
+    $("#panel").classList.remove("hide");
+    showTab2("setup");
+    setTimeout(() => $("#repList").scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  };
   $("#pageSel").onchange = (e) => {
     S.cur = +e.target.value;
     sel = null;
@@ -1901,7 +1944,7 @@ var _a, _b, _c, _d, _e;
   $("#addPage").onclick = () => ask2("New floor / page name", "Floor " + (S.pages.length + 1), "", (v) => {
     if (!v) return;
     snapshot();
-    S.pages.push(blankPage(v));
+    S.pages.push(blankPage(v, [...P().reports || []]));
     S.cur = S.pages.length - 1;
     save();
     renderAll2();
@@ -2113,12 +2156,12 @@ var _a, _b, _c, _d, _e;
     g.drawImage(img, 0, 0);
     return c.toDataURL("image/png");
   }
-  async function buildDiagramDoc() {
+  async function buildDiagramDoc(only) {
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
     const doc = new window.jspdf.jsPDF({ orientation: "landscape", unit: "pt", format: "letter" }), W = 792, H = 612, M = 36;
     let first = true;
     const today2 = (/* @__PURE__ */ new Date()).toLocaleDateString();
-    for (const pg of S.pages) {
+    for (const pg of only || S.pages) {
       const im = await sceneImage(pg, 2400);
       if (!im) continue;
       if (!first) doc.addPage();
@@ -2256,10 +2299,10 @@ var _a, _b, _c, _d, _e;
     await deliver2(blob, name);
     return blob;
   }
-  async function buildPhotoDoc() {
+  async function buildPhotoDoc(only) {
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
     const doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" }), W = 612, H = 792, M = 36, G = 14, cw = (W - 2 * M - G) / 2, top = M + 34, ch = (H - top - M - 2 * G) / 3, ih = ch - 40;
-    const items = photoItems2(), pages = Math.ceil(items.length / 6);
+    const items = photoItems2(only), pages = Math.ceil(items.length / 6);
     for (let i = 0; i < items.length; i++) {
       const it = items[i], k = i % 6;
       if (k === 0) {
@@ -3139,7 +3182,8 @@ ${c.tech || K.name}`;
         start: s.start,
         stop: s.stop,
         flow: s.flow,
-        photos: (s.photos || []).length
+        photos: (s.photos || []).length,
+        reports: pg.reports || []
       }));
       const street = ((_c2 = S.job) == null ? void 0 : _c2.address) || (S.project || "").split(",")[0].trim();
       const row = {
@@ -3174,16 +3218,31 @@ ${c.tech || K.name}`;
         return path;
       };
       const paths = {}, stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
-      if (S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length)) paths.diagram_path = await up(await buildDiagramDoc(), `diagram-${stamp}.pdf`);
+      const drawn = (p) => p.walls.length || p.samples.length || (p.features || []).length;
+      if (S.pages.some(drawn)) paths.diagram_path = await up(await buildDiagramDoc(), `diagram-${stamp}.pdf`);
       const ph = await buildPhotoDoc();
       paths.photos_path = ph ? await up(ph, `photos-${stamp}.pdf`) : null;
+      const groups = {};
+      for (const pg of S.pages) for (const k of pg.reports && pg.reports.length ? pg.reports : ["_untagged"]) (groups[k] = groups[k] || []).push(pg);
+      const byReport = {};
+      for (const [k, pgs] of Object.entries(groups)) {
+        const e = {};
+        if (pgs.some(drawn)) e.diagram_path = await up(await buildDiagramDoc(pgs.filter(drawn)), `diagram-${k}-${stamp}.pdf`);
+        const pd = photoItems2(pgs).length ? await buildPhotoDoc(pgs) : null;
+        if (pd) e.photos_path = await up(pd, `photos-${k}-${stamp}.pdf`);
+        e.pages = pgs.map((p) => p.name);
+        e.photo_count = photoItems2(pgs).length;
+        byReport[k] = e;
+      }
+      paths.data = { ...row.data, reports: byReport };
       const done = await sbFetch(`/rest/v1/field_jobs?id=eq.${id}`, { method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(paths) });
       S.sync = { at: started, id, err: "", srvAt: ((_q = done == null ? void 0 : done[0]) == null ? void 0 : _q.updated_at) || ((_r = saved == null ? void 0 : saved[0]) == null ? void 0 : _r.updated_at) || "" };
       save();
       S.dirtyAt = started;
       persistNow2();
       stashJob2();
-      if (!quiet) hint2("Sent to ERMS. It shows up as field notes when the report for this address is opened.");
+      const loose = S.pages.filter((p) => drawn(p) && !(p.reports || []).length).map((p) => p.name);
+      if (!quiet) hint2(loose.length ? `Sent to ERMS. No report is ticked for ${loose.join(", ")}: tap "Report: choose" so it only goes to the right report.` : "Sent to ERMS. Each page shows up only in the reports ticked for it.");
       syncLine2();
       return true;
     } catch (e) {
@@ -3215,6 +3274,28 @@ ${c.tech || K.name}`;
     if (!IN_CLAUDE && auth && navigator.onLine && (S.dirtyAt || 0) > ((S.sync || {}).at || 0)) sendToErms(true);
   };
   window.addEventListener("online", autoSend);
+  let prefetchAt = 0;
+  async function prefetchJobs() {
+    if (IN_CLAUDE || !auth || !navigator.onLine || Date.now() - prefetchAt < 60 * 1e3) return;
+    prefetchAt = Date.now();
+    for (const d of [today(), shiftDay(today(), 1), shiftDay(today(), 2)]) {
+      try {
+        const list2 = await restJobs(d);
+        if (!$("#jobs").hidden && jobsFor === d) {
+          jobsList = list2;
+          renderJobs2();
+        }
+      } catch (e) {
+        if ((e == null ? void 0 : e.code) === "offline" || (e == null ? void 0 : e.code) === "signed_out") break;
+      }
+    }
+  }
+  setInterval(prefetchJobs, 5 * 60 * 1e3);
+  window.addEventListener("online", prefetchJobs);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) prefetchJobs();
+  });
+  setTimeout(prefetchJobs, 4e3);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") autoSend();
   });
