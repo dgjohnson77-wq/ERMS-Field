@@ -1,0 +1,9 @@
+{
+  "appId": "com.vectorenvironmental.ermsfield",
+  "appName": "ERMS Field",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#ffffff"
+  }
+}

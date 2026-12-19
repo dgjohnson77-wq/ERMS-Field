@@ -1033,6 +1033,29 @@ var _a, _b, _c, _d, _e;
     $("#sigNote").textContent = c.sig ? `Signed ${c.sigAt || ""}` : "Sign with your finger or pencil.";
   }, deliver2 = function(blob, name, opt = {}) {
     if (downloads) return downloads.save({ filename: name, data: blob }).then(() => "saved");
+    if (NATIVE) return new Promise((ok) => {
+      $("#rdT").textContent = opt.title || "PDF ready";
+      $("#rdDl").textContent = "Save to Files";
+      $("#rdN").textContent = opt.note || `${name} \u2014 Save keeps it in the Files app (On My iPad \u203A ERMS Field). Share sends it to Mail, Print, AirDrop and more.`;
+      $("#ready").hidden = false;
+      const done = (r) => {
+        $("#ready").hidden = true;
+        $("#rdGo").onclick = $("#rdC").onclick = $("#rdDl").onclick = null;
+        ok(r);
+      };
+      $("#rdC").onclick = () => done("closed");
+      $("#rdDl").onclick = () => nativeSave(blob, name).then(() => {
+        hint2("Saved to Files \u203A On My iPad \u203A ERMS Field.");
+        done("saved");
+      }, (e) => {
+        hint2("Couldn't save: " + (e.message || e));
+        done("closed");
+      });
+      $("#rdGo").onclick = () => nativeSave(blob, name).then((uri) => window.Capacitor.Plugins.Share.share({ title: opt.subject || name, text: opt.text, files: [uri] })).then(() => done("shared"), (e) => {
+        if (!/cancel/i.test(String(e && e.message))) hint2("Couldn't share: " + (e.message || e));
+        done("cancelled");
+      });
+    });
     const file = new File([blob], name, { type: blob.type || "application/pdf" });
     return new Promise((ok) => {
       $("#rdT").textContent = opt.title || "PDF ready";
@@ -2031,7 +2054,10 @@ var _a, _b, _c, _d, _e;
     return c.toDataURL("image/jpeg", q);
   }
   const shrink = (f) => shrinkTo(f, 1600, 0.8);
+  const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const libUrl = (src) => NATIVE && src.indexOf("cdnjs.cloudflare.com") >= 0 ? "lib/" + src.split("/").pop() : src;
   const loadScript = (src) => new Promise((ok, no) => {
+    src = libUrl(src);
     if (document.querySelector(`script[src="${src}"]`)) return ok();
     const s = document.createElement("script");
     s.src = src;
@@ -2708,6 +2734,17 @@ ${c.tech || K.name}`;
   };
   const IN_CLAUDE = !!window.claude;
   const SB = { url: "https://jxdqzvllikrnmbwuiwlw.supabase.co", key: "sb_publishable_9J1KqkQoglDlTIQoeCeoaw_E6gZyQ1W" };
+  const blobB64 = (blob) => new Promise((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(",")[1]);
+    r.onerror = no;
+    r.readAsDataURL(blob);
+  });
+  async function nativeSave(blob, name) {
+    const FS = window.Capacitor.Plugins.Filesystem;
+    const res = await FS.writeFile({ path: name, data: await blobB64(blob), directory: "DOCUMENTS", recursive: true });
+    return res.uri;
+  }
   const AKEY = "erms-field-auth";
   let auth = null;
   try {

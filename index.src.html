@@ -849,7 +849,10 @@ const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onlo
 async function shrinkTo(f, max, q) { const img = await loadImg(URL.createObjectURL(f)), k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", q); }
 const shrink = (f) => shrinkTo(f, 1600, 0.8);
-const loadScript = (src) => new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("couldn't load " + src)); document.head.append(s); });
+// In the App Store app the PDF libraries ship inside the app (lib/), so they work with no signal.
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const libUrl = (src) => (NATIVE && src.indexOf("cdnjs.cloudflare.com") >= 0 ? "lib/" + src.split("/").pop() : src);
+const loadScript = (src) => new Promise((ok, no) => { src = libUrl(src); if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("couldn't load " + src)); document.head.append(s); });
 async function pdfToImage(f) { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"); await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
   const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise, pg = await pdf.getPage(1), v0 = pg.getViewport({ scale: 1 });
   const vp = pg.getViewport({ scale: Math.min(3, 1600 / Math.max(v0.width, v0.height)) }), c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
@@ -1076,8 +1079,19 @@ $("#cocMail").onclick = async () => { const b = $("#cocMail"); if (!cocRows().le
 // ------------------------------------------------------------------ standalone app: deliver files, ERMS sign-in, read the schedule
 const IN_CLAUDE = !!window.claude;
 const SB = { url: "https://jxdqzvllikrnmbwuiwlw.supabase.co", key: "sb_publishable_9J1KqkQoglDlTIQoeCeoaw_E6gZyQ1W" };
+// App Store app: save into the app's folder in the Files app, and share with the iPad's share sheet.
+const blobB64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
+async function nativeSave(blob, name) { const FS = window.Capacitor.Plugins.Filesystem;
+  const res = await FS.writeFile({ path: name, data: await blobB64(blob), directory: "DOCUMENTS", recursive: true }); return res.uri; }
 function deliver(blob, name, opt = {}) {
   if (downloads) return downloads.save({ filename: name, data: blob }).then(() => "saved");
+  if (NATIVE) return new Promise((ok) => { $("#rdT").textContent = opt.title || "PDF ready"; $("#rdDl").textContent = "Save to Files";
+    $("#rdN").textContent = opt.note || `${name} — Save keeps it in the Files app (On My iPad › ERMS Field). Share sends it to Mail, Print, AirDrop and more.`; $("#ready").hidden = false;
+    const done = (r) => { $("#ready").hidden = true; $("#rdGo").onclick = $("#rdC").onclick = $("#rdDl").onclick = null; ok(r); };
+    $("#rdC").onclick = () => done("closed");
+    $("#rdDl").onclick = () => nativeSave(blob, name).then(() => { hint("Saved to Files › On My iPad › ERMS Field."); done("saved"); }, (e) => { hint("Couldn't save: " + (e.message || e)); done("closed"); });
+    $("#rdGo").onclick = () => nativeSave(blob, name).then((uri) => window.Capacitor.Plugins.Share.share({ title: opt.subject || name, text: opt.text, files: [uri] }))
+      .then(() => done("shared"), (e) => { if (!/cancel/i.test(String(e && e.message))) hint("Couldn't share: " + (e.message || e)); done("cancelled"); }); });
   const file = new File([blob], name, { type: blob.type || "application/pdf" });
   return new Promise((ok) => { $("#rdT").textContent = opt.title || "PDF ready"; $("#rdN").textContent = opt.note || `${name} — Download saves it to the iPad's Downloads folder (Files app). Share sends it to Mail, Print, AirDrop and more.`; $("#ready").hidden = false;
     const done = (r) => { $("#ready").hidden = true; $("#rdGo").onclick = $("#rdC").onclick = $("#rdDl").onclick = null; ok(r); };

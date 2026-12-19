@@ -1,0 +1,52 @@
+# Builds ERMS Field for iPad/iPhone on Codemagic (a Mac in the cloud) and uploads it to App Store Connect / TestFlight.
+# One-time setup in Codemagic: Teams > Integrations > Developer Portal > connect an App Store Connect API key and
+# name it "ERMS App Store Connect" (or change the name below). Nothing secret is stored in this file.
+workflows:
+  ios-testflight:
+    name: ERMS Field iOS (TestFlight)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: ERMS App Store Connect
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.vectorenvironmental.ermsfield
+      node: 20
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events: []          # builds only when started from Codemagic
+    scripts:
+      - name: Install
+        script: npm install
+      - name: Build the web app into www/
+        script: node build.js && node scripts/prepare-www.js
+      - name: Create the iOS project
+        script: |
+          [ -d ios ] || npx cap add ios
+          npx capacitor-assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
+          npx cap sync ios
+      - name: Permissions and settings (Info.plist)
+        script: |
+          PL=ios/App/App/Info.plist
+          set_key() { /usr/libexec/PlistBuddy -c "Delete :$1" "$PL" 2>/dev/null; /usr/libexec/PlistBuddy -c "Add :$1 $2 $3" "$PL"; }
+          set_key NSCameraUsageDescription string "ERMS Field uses the camera to photograph samples and site conditions for your reports."
+          set_key NSPhotoLibraryUsageDescription string "ERMS Field lets you add existing photos and floor plans to a job."
+          set_key NSPhotoLibraryAddUsageDescription string "ERMS Field can save photos you take to your photo library."
+          set_key UIFileSharingEnabled bool true
+          set_key LSSupportsOpeningDocumentsInPlace bool true
+          set_key ITSAppUsesNonExemptEncryption bool false
+          set_key UIRequiresFullScreen bool true
+      - name: Code signing
+        script: xcode-project use-profiles
+      - name: Build number
+        script: cd ios/App && agvtool new-version -all $((BUILD_NUMBER + 100))
+      - name: Build the app
+        script: xcode-project build-ipa --workspace ios/App/App.xcworkspace --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
