@@ -37,7 +37,7 @@ header h1 b{color:var(--acc)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 .btn:disabled{opacity:.4}
 .btn:focus-visible,.tool:focus-visible,.inp:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
-#sheet,#photoAsk,#dlg,#jobs,#gate,#ready{padding-top:max(16px,env(safe-area-inset-top))!important}
+#sheet,#photoAsk,#dlg,#resume,#pick,#jobs,#gate,#ready{padding-top:max(16px,env(safe-area-inset-top))!important}
 main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
 </style>
 <div id="app">
@@ -171,7 +171,10 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
   </div>
   <div class="pbody" id="tab-setup" hidden>
     <h3>Job</h3>
+    <p class="note" id="jobRep"></p>
     <button class="btn full" id="newJob" type="button">Start a new job</button>
+    <button class="btn full" id="reuseBtn" type="button">Copy a diagram from another report</button>
+    <button class="btn full" id="verBtn" type="button">Older versions of this job</button>
     <p class="note" id="acct" hidden></p>
     <p class="note">Starts a blank job. The current one stays saved on this iPad: reopen it from Jobs → On this iPad.</p>
     <h3>Grid</h3>
@@ -201,7 +204,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <div id="repList" class="replist"></div>
     <p class="note">This page's diagram, its samples and their photos only show up in the reports ticked here.</p>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 13 (Dec 20, 2026)</p>
+    <p class="note">ERMS Field version 14 (Dec 20, 2026)</p>
   </div>
 </aside>
 </main>
@@ -236,6 +239,16 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 #photoAsk .card{border-radius:18px;max-width:420px}
 #dlg{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:30;padding:16px}
 #dlg[hidden]{display:none}
+#resume{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:35;padding:16px}
+#resume[hidden]{display:none}
+#resume .card{border-radius:18px;max-width:440px}
+#resume .btn{margin-top:8px}
+#pick{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:36;padding:16px}
+#pick[hidden]{display:none}
+#pick .card{border-radius:18px;max-width:480px;max-height:86dvh;overflow-y:auto}
+#pick .picklist{display:grid;gap:8px}
+#pick .picklist .btn{text-align:left;display:block;width:100%}
+#pick .picklist .btn small{display:block;opacity:.75;font-weight:400;margin-top:2px}
 #dlg .card{border-radius:18px;max-width:420px}
 </style>
 <div id="sheet" hidden>
@@ -309,6 +322,8 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 <div id="ready" hidden style="position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:32;padding:16px"><div class="card" style="border-radius:18px;max-width:420px">
   <h2 id="rdT" style="margin-top:0">PDF ready</h2><p class="note" id="rdN"></p>
   <div class="acts"><button class="btn" id="rdC">Close</button><span style="display:flex;gap:8px"><button class="btn" id="rdDl">Download</button><button class="btn pri" id="rdGo">Share</button></span></div></div></div>
+<div id="pick" hidden><div class="card"><h2 id="pkT"></h2><p class="note" id="pkN"></p><div id="pkList" class="picklist"></div><button class="btn full" id="pkC" type="button">Cancel</button></div></div>
+<div id="resume" hidden><div class="card"><h2>Pick up where you left off?</h2><p class="note" id="rsWhat"></p><button class="btn pri full" id="rsGo" type="button">Resume this job</button><button class="btn full" id="rsNew" type="button">Start a new job</button><button class="btn full" id="rsJobs" type="button">Open the job list</button><p class="note">Starting new keeps this one: reopen it any time from Jobs → On this iPad.</p></div></div>
 <div id="dlg" hidden><div class="card"><h2 id="dlgT"></h2><input id="dlgI" class="inp"><p class="note" id="dlgN"></p><div class="acts"><button class="btn" id="dlgC">Cancel</button><button class="btn pri" id="dlgOk">OK</button></div></div></div>
 
 <div id="oldIos" style="position:fixed;top:0;right:0;bottom:0;left:0;z-index:99;background:#fff;color:#111;font:17px -apple-system,system-ui,sans-serif;padding:max(40px,env(safe-area-inset-top)) 24px 40px;text-align:center">
@@ -379,6 +394,31 @@ const REPORTS = [["ASB_WRITER", "Asbestos Inspection"], ["CLEAR", "Asbestos Clea
   ["SOIL_LEAD", "Lead in Soil"], ["IAQ", "IAQ Fungal"], ["IAQ_PART", "IAQ Particulate"], ["DUST", "Dust Characterization"], ["COMBUSTION", "Combustion By-Products"],
   ["LEGIONELLA", "Legionella"], ["CAM17", "CAM 17 Metals"], ["PCB", "PCB"], ["TO15", "TO-15 VOC"]];
 const repName = (k) => (REPORTS.find((r) => r[0] === k) || [k, k])[1];
+// ERMS desktop's folder for each report type (so the iPad files match the computer's)
+const REPORT_FOLDERS = { ASB_WRITER: "Asbestos Inspection", CLEAR: "Asbestos Clearance", LEAD_WRITER: "Lead Inspection", LEAD_CLEAR: "Lead Clearance",
+  IAQ: "Indoor Air Quality", SOIL_LEAD: "Lead Soil Inspection", CAM17: "CAM 17 Metals", IAQ_PART: "Indoor Air Quality Particulate", PCB: "PCB Inspection",
+  TO15: "TO-15 VOC Inspection", COMBUSTION: "Combustion By-Products", LEGIONELLA: "Legionella", DUST: "Dust Characterization" };
+const COMPANY_WORDS = new Set(["&", "air", "america", "and", "apartments", "architects", "assn", "association", "assurant", "bank", "brokers", "brookhollow", "builder", "builders", "builders,", "capital", "center", "centre", "church", "city", "civil", "co", "co.", "coast", "college", "communities", "community", "companies", "company", "concepts", "conditioning", "construction", "consulting", "contracting", "contractor", "contractors", "corp", "corp.", "corporation", "county", "creative", "custom", "customer", "dated", "demolition", "dental", "design", "designs", "developers", "development", "disposal", "district", "diversified", "door", "doors", "education", "electric", "engineering", "enterprises", "environmental", "equipment", "estate", "excavating", "families", "family", "fire", "flooring", "foundation", "general", "genesis", "global", "group", "health", "heating", "hines", "hoa", "holdings", "homes", "hospital", "housing", "hybrid", "imaging", "inc", "inc.", "industries", "innovative", "inspection", "inspections", "insurance", "integrity", "international", "investment", "investments", "kitchen", "l.l.c.", "l.p.", "lab", "laboratory", "labs", "landscapes", "landscaping", "lennar", "line", "living", "llc", "llp", "loan", "lodge", "logistic", "logistics", "lp", "ltd", "management", "marquand", "medical", "method", "mgmt", "ministries", "mobility", "north", "of", "office", "opportunities", "pacific", "partners", "partnership", "phase", "plumbing", "pm", "point", "prestigious", "prime", "properties", "property", "pros", "protection", "real", "realty", "realty,", "rebuilt", "recycling", "remodel", "remodeling", "renovation", "renovations", "restaurant", "restoration", "revocable", "roofing", "sample", "school", "schools", "services", "sharp", "shoring", "socal", "solutions", "state", "steel", "storage", "strategic", "testing", "the", "thrive", "trenching", "trust", "trustee", "unified", "university", "ventures", "villa", "vixxo", "waste", "water", "window", "windows", "zero"]), NAME_SUFFIXES = new Set(["esq", "ii", "iii", "iv", "jr", "jr.", "md", "phd", "sr", "sr."]);
+function safeName(n, fb = "Unnamed") { let s = String(n || "").replace(/[<>:"/\\|?*\x00-\x1f]/g, " ").replace(/#/g, "No. ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "");
+  if (/^(CON|PRN|AUX|NUL|COM\d|LPT\d)$/i.test(s)) s = "_" + s; return s.slice(0, 90) || fb; }
+function isCompany(name) { const words = (name || "").trim().split(/\s+/).filter(Boolean).map((w) => w.toLowerCase()); if (!words.length) return false;
+  if (words.some((w) => COMPANY_WORDS.has(w.replace(/^[,.()]+|[,.()]+$/g, "")) || COMPANY_WORDS.has(w)) || /\d/.test(name)) return true;
+  if (words.includes("&") || words.includes("+")) return true; const toks = name.trim().split(/\s+/);
+  if (name !== name.toUpperCase() && toks.some((w) => w.length >= 2 && w.length <= 5 && /^[A-Za-z]+$/.test(w) && w === w.toUpperCase())) return true;
+  if (words.length === 1 || (words.length <= 3 && toks.every((w) => w.length <= 4 && w === w.toUpperCase()))) return true;
+  return words.length > 4; }
+const titleCase = (n) => n.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+function clientFolder(name, commercial) {   // people "Last, First"; couples "Holt, Craig & Jamie"; companies by name (same as ERMS desktop)
+  let n = String(name || "").replace(/\s+/g, " ").trim(); if (!n) return "No client";
+  if (commercial === true) return safeName(n);
+  const allCase = n === n.toUpperCase() || n === n.toLowerCase();
+  if (commercial === false) { if (allCase) n = titleCase(n); }
+  else { if (allCase && !isCompany(n)) n = titleCase(n); }
+  const m = n.match(/^([A-Za-z.'-]+) & ([A-Za-z.'-]+) ([A-Za-z.'-]+)$/);
+  if (m && (commercial === false || !isCompany(n.replace("&", "")))) return safeName(`${m[3]}, ${m[1]} & ${m[2]}`);
+  if (n.includes(",") || (commercial !== false && isCompany(n)) || !n.includes(" ")) return safeName(n);
+  const parts = n.split(" "), suf = []; while (parts.length > 2 && NAME_SUFFIXES.has(parts[parts.length - 1].toLowerCase())) suf.unshift(parts.pop());
+  const last = parts.pop(); return safeName(`${last}${suf.length ? " " + suf.join(" ") : ""}, ${parts.join(" ")}`); }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { S = null; }
 if (!S || !Array.isArray(S.pages) || !S.pages.length) {
@@ -831,7 +871,7 @@ $("#pageSel").onchange = (e) => { S.cur = +e.target.value; sel = null; save(); r
 $("#addPage").onclick = () => ask("New floor / page name", "Floor " + (S.pages.length + 1), "", (v) => { if (!v) return; snapshot(); S.pages.push(blankPage(v, [...(P().reports || [])])); S.cur = S.pages.length - 1; save(); renderAll(); });
 $("#pageName").oninput = (e) => { P().name = e.target.value; save(); $("#pageSel").options[S.cur].textContent = e.target.value; };
 $("#delPage").onclick = () => { if (S.pages.length < 2) { hint("A project needs at least one page."); return; } ask("Delete this page?", P().name, "Type the page name to confirm.", (v) => { if (v !== P().name) return; snapshot(); S.pages.splice(S.cur, 1); S.cur = 0; save(); renderAll(); }); };
-function renderSetup() { $("#xStart").value = S.xrfStart; $("#askPhoto").checked = S.askPhoto; $("#gridFt").value = S.gridFt; $("#snapAngle").checked = S.snapAngle; $("#numMode").value = S.num.mode; $("#numPrefix").value = S.num.prefix; $("#numPad").value = S.num.pad; $("#numStart").value = S.num.start; $("#prefRow").hidden = S.num.mode !== "prefix"; $("#proj").value = S.project; }
+function renderSetup() { $("#jobRep").textContent = S.report ? "This job is for the " + repName(S.report) + " report." : "No report picked for this job yet (Start a new job to pick one)."; $("#xStart").value = S.xrfStart; $("#askPhoto").checked = S.askPhoto; $("#gridFt").value = S.gridFt; $("#snapAngle").checked = S.snapAngle; $("#numMode").value = S.num.mode; $("#numPrefix").value = S.num.prefix; $("#numPad").value = S.num.pad; $("#numStart").value = S.num.start; $("#prefRow").hidden = S.num.mode !== "prefix"; $("#proj").value = S.project; }
 $("#gridFt").onchange = (e) => { S.gridFt = Math.max(0.25, +e.target.value || 1); save(); };
 $("#snapAngle").onchange = (e) => { S.snapAngle = e.target.checked; save(); };
 $("#askPhoto").onchange = (e) => { S.askPhoto = e.target.checked; save(); };
@@ -908,7 +948,7 @@ async function buildDiagramDoc(only) { await loadScript("https://cdnjs.cloudflar
 $("#pdfBtn").onclick = async () => {
   const btn = $("#pdfBtn"); btn.disabled = true; hint("Building the PDF…");
   try { const doc = await buildDiagramDoc();
-    const blob = doc.output("blob"), name = (S.project || "site-diagram").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, " ") + " - diagram.pdf";
+    const blob = doc.output("blob"), name = fname("Diagram");
     const r = await deliver(blob, name, { title: "Diagram PDF ready" }); hint(r === "saved" || r === "shared" ? "PDF ready." : "");
   } catch (e) { hint(e?.code === "declined" ? "Download cancelled." : "Couldn't make the PDF: " + (e.message || e.code || e)); }
   btn.disabled = false; };
@@ -944,7 +984,13 @@ $("#phList").addEventListener("click", (e) => { const b = e.target.closest("butt
     s.photos = s.photos.filter((x) => x !== pid); S.sitePhotos.push({ id: pid, caption: `Sample ${s.num} – ${matText(s)}` }); save(); renderPhotoTab(); renderSamples(); }
   if (b.dataset.delsite) { S.sitePhotos = S.sitePhotos.filter((x) => x.id !== b.dataset.delsite); save(); renderPhotoTab(); } });
 const blobURL = (b) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
-const fname = (t) => (S.project || "job").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, " ") + " - " + t + ".pdf";
+// Saved files never replace each other: the report and the time go in every name. On the installed app they are filed like ERMS
+// desktop: ERMS Field › Client (Last, First or company) › Address › Report › Field Documents (date) › Kind - time.pdf
+function fileFor(kind) { const now = new Date(), tm = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/:/g, "-").replace(/\s+/g, " ");
+  const date = S.job?.date || S.coc?.date || today(), addr = safeName(streetOf(S), "No address"), rep = S.report ? (REPORT_FOLDERS[S.report] || repName(S.report)) : "Other";
+  const name = `${addr} - ${S.report ? repName(S.report) : "Field"} - ${kind} - ${date} ${tm}.pdf`.replace(/[<>:"/\\|?*]+/g, " ");
+  return { name, dir: [clientFolder(S.job?.client, S.job?.commercial ?? null), addr, rep, `Field Documents (${date})`], file: `${kind} - ${tm}.pdf` }; }
+const fname = (kind) => fileFor(kind);
 async function savePdf(doc, name) { const blob = doc.output("blob");
   await deliver(blob, name); return blob; }
 async function buildPhotoDoc(only) { await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
@@ -963,7 +1009,7 @@ async function buildPhotoDoc(only) { await loadScript("https://cdnjs.cloudflare.
     return items.length ? doc : null; }
 $("#phPdf").onclick = async () => { const btn = $("#phPdf"); btn.disabled = true; hint("Building the photo pages…");
   try { const doc = await buildPhotoDoc(); if (!doc) { hint("No photos yet."); btn.disabled = false; return; }
-    await savePdf(doc, fname("photos")); hint("Photo pages ready."); }
+    await savePdf(doc, fname("Photos")); hint("Photo pages ready."); }
   catch (e) { hint(e?.code === "declined" ? "Download cancelled." : "Couldn't make the photo pages: " + (e.message || e.code || e)); }
   btn.disabled = false; };
 
@@ -1026,9 +1072,16 @@ async function buildCoc() { await loadScript("https://cdnjs.cloudflare.com/ajax/
   const left = [...String(K.addr || "").split("\n"), K.phone && "Phone: " + K.phone, K.email && "Email: " + K.email].filter(Boolean);
   left.forEach((t, i) => doc.text(t, M, y + 13 + i * 12));
   const dt = c.date ? new Date(c.date + "T12:00").toLocaleDateString() : "", rx = 330;
-  [["Project Name:", c.name ?? S.project ?? ""], ["Project Address:", c.addr ?? S.project ?? ""], ["Sampling Technician:", c.tech || ""], ["Date:", dt]].forEach(([k, v], i) => {
-    const yy = y + i * 14; doc.setFont("helvetica", "bold"); doc.text(k, rx, yy); doc.setFont("helvetica", "normal"); doc.text(doc.splitTextToSize(String(v), R - rx - 106)[0] || "", rx + 106, yy); doc.setDrawColor(170); doc.line(rx + 104, yy + 3, R, yy + 3); });
-  y += Math.max(13 + left.length * 12, 56) + 4;
+  // each value wraps onto continuation lines (each with its own rule) instead of being cut off
+  let ry = y;
+  [["Project Name:", c.name ?? S.project ?? ""], ["Project Address:", c.addr ?? S.project ?? ""], ["Sampling Technician:", c.tech || ""], ["Date:", dt]].forEach(([k, v]) => {
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
+    const lines = String(v || "").split("\n").flatMap((t) => doc.splitTextToSize(t.trim(), R - rx - 108)).filter((t, i, a) => t || a.length === 1).slice(0, 4);
+    if (!lines.length) lines.push("");
+    doc.setFont("helvetica", "bold"); doc.text(k, rx, ry); doc.setFont("helvetica", "normal"); doc.setDrawColor(170);
+    lines.forEach((ln, j) => { const yy = ry + j * 12; doc.text(ln, rx + 106, yy); doc.line(rx + 104, yy + 3, R, yy + 3); });
+    ry += 14 + (lines.length - 1) * 12; });
+  y += Math.max(13 + left.length * 12, ry - y, 56) + 4;
   doc.setDrawColor(60); doc.rect(M, y, R - M, 30); doc.setFont("helvetica", "bold"); doc.text("Special Instructions:", M + 6, y + 12); doc.setFont("helvetica", "normal");
   doc.text(doc.splitTextToSize(c.instr || "", R - M - 120).slice(0, 2), M + 112, y + 12); y += 40;
   bar("Analysis Information"); y += 14;
@@ -1063,9 +1116,9 @@ $("#cocMail").onclick = async () => { const b = $("#cocMail"); if (!cocRows().le
     (nm ? $("#cSigName") : $("#sigPad")).scrollIntoView({ block: "center", behavior: "smooth" }); if (nm) $("#cSigName").focus();
     hint(nm ? "Type the printed name under Relinquished by before sending." : "Sign under Relinquished by before sending."); return; }
   b.disabled = true; hint("Building the COC…");
-  try { const doc = await buildCoc(), name = fname("COC"), blob = doc.output("blob"), c = C();
+  try { const doc = await buildCoc(), fileC = fname("COC"), name = fileC.name, blob = doc.output("blob"), c = C();
     const subject = `${K.title || "Chain of Custody"} – ${c.name ?? S.project ?? ""}`, body = `Hello${K.lab ? " " + K.lab : ""},\n\nAttached is the chain of custody for ${c.name ?? S.project ?? "this job"} (${cocRows().length} samples, ${C().tat || "standard"} turn around).\n\nThank you,\n${c.tech || K.name}`;
-    if (!IN_CLAUDE) { b.disabled = false; const r = await deliver(blob, name, { title: "Email the COC", subject, text: body,
+    if (!IN_CLAUDE) { b.disabled = false; const r = await deliver(blob, fileC, { title: "Email the COC", subject, text: body,
         note: `Tap Share, choose Mail, and send it to ${K.labEmail || "the lab"}. The PDF and a message are filled in. Or tap Download to keep a copy.` });
       hint(r === "shared" ? "Sent to Mail. Check the recipient and press Send." : r === "saved" ? "COC saved." : ""); return; }
     let shared = false;
@@ -1082,16 +1135,25 @@ const IN_CLAUDE = !!window.claude;
 const SB = { url: "https://jxdqzvllikrnmbwuiwlw.supabase.co", key: "sb_publishable_9J1KqkQoglDlTIQoeCeoaw_E6gZyQ1W" };
 // App Store app: save into the app's folder in the Files app, and share with the iPad's share sheet.
 const blobB64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
-async function nativeSave(blob, name) { const FS = window.Capacitor.Plugins.Filesystem;
-  const res = await FS.writeFile({ path: name, data: await blobB64(blob), directory: "DOCUMENTS", recursive: true }); return res.uri; }
-function deliver(blob, name, opt = {}) {
+async function nativeSave(blob, f) { const FS = window.Capacitor.Plugins.Filesystem;
+  const fk = (n) => String(n).toLowerCase().replace(/[^a-z0-9]/g, ""); let path = "";
+  for (const part of (f.dir || [])) {   // reuse a folder that's already there however its name was written
+    let use = part; try { const r = await FS.readdir({ path: path || "", directory: "DOCUMENTS" });
+      const hit = (r.files || []).find((x) => (x.type ? x.type === "directory" : true) && fk(x.name || x) === fk(part)); if (hit) use = hit.name || hit; } catch (e) {}
+    path = path ? path + "/" + use : use; }
+  const stem = (f.file || f.name || "file.pdf").replace(/\.pdf$/i, ""); let target = (path ? path + "/" : "") + stem + ".pdf";
+  for (let n = 2; n < 50; n++) { try { await FS.stat({ path: target, directory: "DOCUMENTS" }); target = (path ? path + "/" : "") + `${stem} (${n}).pdf`; } catch (e) { break; } }
+  const res = await FS.writeFile({ path: target, data: await blobB64(blob), directory: "DOCUMENTS", recursive: true }); return { uri: res.uri, path: target }; }
+function deliver(blob, f, opt = {}) {
+  if (typeof f === "string") f = { name: f, dir: [], file: f };
+  const name = f.name, where = ["On My iPad", "ERMS Field", ...(f.dir || [])].join(" › ");
   if (downloads) return downloads.save({ filename: name, data: blob }).then(() => "saved");
   if (NATIVE) return new Promise((ok) => { $("#rdT").textContent = opt.title || "PDF ready"; $("#rdDl").textContent = "Save to Files";
-    $("#rdN").textContent = opt.note || `${name} — Save keeps it in the Files app (On My iPad › ERMS Field). Share sends it to Mail, Print, AirDrop and more.`; $("#ready").hidden = false;
+    $("#rdN").textContent = opt.note || `${f.file || name} — Save keeps it in the Files app (${where}). Share sends it to Mail, Print, AirDrop and more.`; $("#ready").hidden = false;
     const done = (r) => { $("#ready").hidden = true; $("#rdGo").onclick = $("#rdC").onclick = $("#rdDl").onclick = null; ok(r); };
     $("#rdC").onclick = () => done("closed");
-    $("#rdDl").onclick = () => nativeSave(blob, name).then(() => { hint("Saved to Files › On My iPad › ERMS Field."); done("saved"); }, (e) => { hint("Couldn't save: " + (e.message || e)); done("closed"); });
-    $("#rdGo").onclick = () => nativeSave(blob, name).then((uri) => window.Capacitor.Plugins.Share.share({ title: opt.subject || name, text: opt.text, files: [uri] }))
+    $("#rdDl").onclick = () => nativeSave(blob, f).then((r) => { hint("Saved to Files › On My iPad › ERMS Field › " + r.path.replace(/\//g, " › ")); done("saved"); }, (e) => { hint("Couldn't save: " + (e.message || e)); done("closed"); });
+    $("#rdGo").onclick = () => nativeSave(blob, f).then((r) => window.Capacitor.Plugins.Share.share({ title: opt.subject || name, text: opt.text, files: [r.uri] }))
       .then(() => done("shared"), (e) => { if (!/cancel/i.test(String(e && e.message))) hint("Couldn't share: " + (e.message || e)); done("cancelled"); }); });
   const file = new File([blob], name, { type: blob.type || "application/pdf" });
   return new Promise((ok) => { $("#rdT").textContent = opt.title || "PDF ready"; $("#rdN").textContent = opt.note || `${name} — Download saves it to the iPad's Downloads folder (Files app). Share sends it to Mail, Print, AirDrop and more.`; $("#ready").hidden = false;
@@ -1122,11 +1184,11 @@ async function rest(path) { let r;
 const JKEY = "erms-field-jobs"; let members = null;
 const jobCache = () => { try { return JSON.parse(localStorage.getItem(JKEY) || "{}"); } catch (e) { return {}; } };
 async function restJobs(d) { const lo = new Date(d + "T00:00"), hi = new Date(lo); hi.setDate(hi.getDate() + 1);
-  const ev = await rest(`calendar_events?select=id,title,description,starts_at,all_day,assigned_to,assigned_ext,clients(name),client_sites(address,csz)&starts_at=gte.${encodeURIComponent(lo.toISOString())}&starts_at=lt.${encodeURIComponent(hi.toISOString())}&order=starts_at`);
+  const ev = await rest(`calendar_events?select=id,title,description,starts_at,all_day,assigned_to,assigned_ext,clients(name,commercial),client_sites(address,csz)&starts_at=gte.${encodeURIComponent(lo.toISOString())}&starts_at=lt.${encodeURIComponent(hi.toISOString())}&order=starts_at`);
   members = members || (await rest("memberships?select=user_id,display_name,jobber_user_id,role&active=eq.true").catch(() => []));
   try { if (members.length) localStorage.setItem("erms-field-members", JSON.stringify(members)); } catch (e) {}
   const me = members.find((m) => m.user_id === auth.uid) || {};
-  const list = ev.map((e) => ({ id: e.id, title: e.title, mine: (e.assigned_to || []).includes(auth.uid) || (!!me.jobber_user_id && (e.assigned_ext || []).includes(me.jobber_user_id)), d: (e.description || "").slice(0, 300), all_day: e.all_day, client: e.clients?.name || "", address: e.client_sites?.address || "", csz: e.client_sites?.csz || "",
+  const list = ev.map((e) => ({ id: e.id, title: e.title, mine: (e.assigned_to || []).includes(auth.uid) || (!!me.jobber_user_id && (e.assigned_ext || []).includes(me.jobber_user_id)), d: (e.description || "").slice(0, 300), all_day: e.all_day, client: e.clients?.name || "", commercial: e.clients?.commercial ?? null, address: e.client_sites?.address || "", csz: e.client_sites?.csz || "",
     t: new Date(e.starts_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
     techs: members.filter((m) => (e.assigned_to || []).includes(m.user_id) || (m.jobber_user_id && (e.assigned_ext || []).includes(m.jobber_user_id))).map((m) => m.display_name).join(", ") }));
   const c = jobCache(); c[d] = { at: Date.now(), list }; for (const k of Object.keys(c).sort().slice(0, -10)) delete c[k]; try { localStorage.setItem(JKEY, JSON.stringify(c)); } catch (e) {}
@@ -1180,46 +1242,63 @@ function renderJobs() { const curId = S.job?.id, all = IN_CLAUDE || (canSeeAll()
   const empty = unlinked && !all ? `<p class="note">Your ERMS login isn't linked to your Jobber user yet, so ERMS can't tell which jobs are yours. Ask the owner to link it on the ERMS Team page.${canSeeAll() ? " Or tap All jobs." : ""}</p>`
     : `<p class="note">${jobsList.length && !all ? "None of this day's jobs are assigned to you." + (canSeeAll() ? " Tap All jobs to see everyone's." : "") : "No jobs on the ERMS schedule for this day."}</p>`;
   $("#jobList").innerHTML = bar + (shown.length ? shown.map(({ j, i }) => `<button class="job ${j.id === curId ? "on" : ""}" data-i="${i}" type="button"><span class="t">${esc(j.all_day ? "All day" : j.t)}</span>
-    <span><b>${esc(j.title || j.client || "Job")}</b>${savedJobs()[j.id] && j.id !== S.job?.id ? ' <span class="a">· saved on this iPad</span>' : ""}<br><span class="a">${esc([j.address, j.csz].filter(Boolean).join(", "))}${j.techs ? " · " + esc(j.techs) : ""}</span>${j.d ? `<br><span class="a">${esc(j.d)}</span>` : ""}</span></button>`).join("") : empty);
+    <span><b>${esc(j.title || j.client || "Job")}</b>${Object.keys(savedJobs()).some((k) => k === j.id || k.startsWith(j.id + "|")) && j.id !== S.job?.id ? ' <span class="a">· saved on this iPad</span>' : ""}<br><span class="a">${esc([j.address, j.csz].filter(Boolean).join(", "))}${j.techs ? " · " + esc(j.techs) : ""}</span>${j.d ? `<br><span class="a">${esc(j.d)}</span>` : ""}</span></button>`).join("") : empty);
   $("#jNote").textContent = shown.length ? `${shown.length} job${shown.length > 1 ? "s" : ""}${all || IN_CLAUDE ? "" : " assigned to you"} · read from ERMS` : ""; }
 const jobHasWork = () => S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length || Object.keys(p.cells).length);
 async function useJob(j) { const addr = [j.address, j.csz].filter(Boolean).join(", ");
-  // a diagram drawn before any job was picked becomes this job's
-  if (!S.job && !savedJobs()[j.id] && (jobHasWork() || (S.notes || "").trim())) { S.job = { id: j.id }; }
-  await switchTo(j.id, () => { S.job = { id: j.id }; });
-  S.job = { id: j.id, title: j.title, client: j.client, address: j.address, csz: j.csz, date: S.job?.date || jobsFor };
+  const rep = await pickReport(`Which report is this for?`, j.title || addr); if (!rep) return;
+  const key = j.id + "|" + rep;
+  // a diagram drawn before any job (or report) was picked becomes this job's
+  if (!S.job && !savedJobs()[key] && (jobHasWork() || (S.notes || "").trim())) { S.job = { id: j.id }; S.report = rep; }
+  await switchTo(key, () => { S.job = { id: j.id }; S.report = rep; });
+  S.report = rep; tagPages();
+  S.job = { id: j.id, title: j.title, client: j.client, commercial: j.commercial ?? null, address: j.address, csz: j.csz, date: S.job?.date || jobsFor };
   S.project = addr || j.title || ""; S.coc = { name: j.title || j.client || "", addr, date: S.job.date, tech: j.techs || K.tech || "", sigName: j.techs || K.tech || "", ...(S.coc || {}) };
   if (!S.coc.name) S.coc.name = j.title || j.client || ""; if (!S.coc.addr) S.coc.addr = addr;
-  save(); renderAll(); $("#jobs").hidden = true; showTab("samples"); if (!jobHasWork()) hint(`Job loaded: ${j.title || addr}.`); }
+  save(); renderAll(); $("#jobs").hidden = true; showTab("samples"); if (!jobHasWork()) { hint(`Job loaded: ${j.title || addr} (${repName(rep)}).`); offerReuse(true); } }
 
 // ------------------------------------------------------------------ every job kept on this iPad (and in ERMS once sent), so it can be reopened and edited
-const SJ_KEY = "erms-field-saved-jobs", JOB_FIELDS = ["project", "pages", "cur", "legend", "activeColor", "sitePhotos", "coc", "notes", "sync", "jobUid", "job", "lastImport", "dirtyAt"];
+const SJ_KEY = "erms-field-saved-jobs", JOB_FIELDS = ["project", "pages", "cur", "legend", "activeColor", "sitePhotos", "coc", "notes", "sync", "jobUid", "job", "lastImport", "dirtyAt", "report"];
 const savedJobs = () => SJ;
-const jobKey = () => S.job?.id || S.jobUid;
-function stashJob() { const has = jobHasWork() || (S.notes || "").trim() || S.job; if (!has) return;
-  const all = savedJobs(), st = {}; for (const k of JOB_FIELDS) st[k] = S[k];
-  all[jobKey()] = { at: Date.now(), title: S.job?.title || S.project || "Untitled job", project: S.project || "", date: S.job?.date || S.coc?.date || "", state: st };
+const jobKey = () => (S.job?.id || S.jobUid) + (S.report ? "|" + S.report : "");
+// Each report's job is kept on its own, with its last 5 versions (a new version at most every 10 minutes, and
+// whenever you leave the job), so nothing is ever written over for good.
+const VER_GAP = 10 * 60 * 1000, VER_MAX = 5;
+const stateSamples = (st) => (st?.pages || []).reduce((n, p) => n + (p.samples || []).length, 0);
+function stashJob(boundary) { const has = jobHasWork() || (S.notes || "").trim() || S.job; if (!has) return;
+  const all = savedJobs(), key = jobKey(), pick = {}; for (const k of JOB_FIELDS) pick[k] = S[k];
+  const txt = JSON.stringify(pick), st = JSON.parse(txt), prev = all[key];
+  let versions = prev?.versions || [];
+  if (prev?.state && JSON.stringify(prev.state) !== txt && (boundary || Date.now() - (versions[0]?.at || 0) > VER_GAP))
+    versions = [{ at: prev.at, samples: stateSamples(prev.state), pages: (prev.state.pages || []).length, state: prev.state }, ...versions].slice(0, VER_MAX);
+  if (prev?.state && JSON.stringify(prev.state) === txt && !boundary) return;
+  all[key] = { at: Date.now(), title: S.job?.title || S.project || "Untitled job", project: S.project || "", date: S.job?.date || S.coc?.date || "", report: S.report || "", state: st, versions };
   writeJobs(all); }
 function blankJob() { Object.assign(S, { project: "", pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], coc: {}, lastImport: "", seeded: true,
-  job: null, notes: "", sync: null, jobUid: "fj_" + uid() + uid() }); S.activeColor = S.legend[0].id; }
-function restoreJob(st) { blankJob(); for (const k of JOB_FIELDS) if (st[k] !== undefined) S[k] = st[k]; if (!S.pages?.length) S.pages = [blankPage("Floor 1")]; S.cur = Math.min(S.cur || 0, S.pages.length - 1); }
-async function jobFromErms(eventId) {   // the last version sent from any iPad
+  job: null, notes: "", sync: null, report: "", jobUid: "fj_" + uid() + uid() }); S.activeColor = S.legend[0].id; }
+function restoreJob(st) { blankJob(); for (const k of JOB_FIELDS) if (st[k] !== undefined) S[k] = JSON.parse(JSON.stringify(st[k])); if (!S.pages?.length) S.pages = [blankPage("Floor 1")]; S.cur = Math.min(S.cur || 0, S.pages.length - 1); }
+async function jobFromErms(eventId, report) {   // the last version of this report's diagram sent from any iPad
   if (IN_CLAUDE || !auth || !isUuid(eventId)) return null;
-  try { const r = await sbFetch(`/rest/v1/field_jobs?select=device_job_id,notes,data,updated_at&event_id=eq.${eventId}&order=updated_at.desc&limit=1`);
-    const d = r?.[0]?.data; if (!d?.diagram?.pages) return null;
-    return { pages: d.diagram.pages, legend: d.diagram.legend || [], cur: 0, notes: r[0].notes || "", sitePhotos: [], coc: d.diagram.coc || {}, jobUid: r[0].device_job_id, sync: { at: Date.parse(r[0].updated_at) || Date.now(), err: "" }, dirtyAt: 0 }; }
+  try { const rows = await sbFetch(`/rest/v1/field_jobs?select=device_job_id,notes,data,updated_at&event_id=eq.${eventId}&order=updated_at.desc&limit=20`) || [];
+    const ok = (x) => x?.data?.diagram?.pages, r = rows.find((x) => ok(x) && x.data.report === report)
+      || (report ? rows.find((x) => ok(x) && !x.data.report && x.data.diagram.pages.some((p) => (p.reports || []).includes(report))) : rows.find(ok));
+    const d = r?.data; if (!d) return null;
+    return { pages: d.diagram.pages, legend: d.diagram.legend || [], cur: 0, notes: r.notes || "", sitePhotos: [], coc: d.diagram.coc || {}, jobUid: r.device_job_id, report: d.report || report || "", sync: { at: Date.parse(r.updated_at) || Date.now(), err: "" }, dirtyAt: 0 }; }
   catch (e) { return null; } }
-async function switchTo(key, fresh) {   // key: scheduled job id or saved key; fresh(): set up a job not seen before
-  if (jobKey() === key) return; snapshot(); stashJob();
-  const saved = savedJobs()[key];
-  if (saved) { restoreJob(saved.state); hint(`Reopened ${saved.title}.`); }
-  else { const fromErms = typeof key === "string" ? await jobFromErms(key) : null; blankJob(); if (fresh) fresh();
+async function switchTo(key, fresh) {   // key: "<job id>|<report>" (or an older saved key); fresh(): set up a job not seen before
+  if (jobKey() === key) return; snapshot(); stashJob(true);
+  const [eid, rep] = String(key).split("|"), all = savedJobs();
+  let saved = all[key];
+  if (!saved && rep && all[eid] && !all[eid].state?.report) {   // kept before reports were picked per job: it becomes this report's
+    saved = all[eid]; delete all[eid]; saved.state.report = rep; saved.report = rep; all[key] = saved; writeJobs(all); }
+  if (saved) { restoreJob(saved.state); if (rep) S.report = rep; hint(`Reopened ${saved.title}${S.report ? " (" + repName(S.report) + ")" : ""}.`); }
+  else { const fromErms = typeof key === "string" ? await jobFromErms(eid, rep) : null; blankJob(); if (fresh) fresh();
     if (fromErms) { const keep = { job: S.job, project: S.project, coc: S.coc }; restoreJob({ ...fromErms, ...keep, coc: { ...keep.coc, ...(fromErms.coc || {}) } }); hint("Reopened this job's diagram from ERMS. Photos stay on the iPad that took them."); }
     else if (isUuid(key) && !navigator.onLine) hint("No signal, so this job's diagram couldn't be loaded from ERMS. If it was started on another iPad, reopen it once you have signal."); }
   save(); renderAll(); fit(); }
 function renderSavedJobs() { const all = savedJobs(), cur = jobKey(), list = Object.entries(all).filter(([k]) => k !== cur).sort((a, b) => b[1].at - a[1].at);
   const box = $("#jSaved"); if (!box) return;
-  box.innerHTML = list.length ? `<h3 style="margin:8px 0 4px">On this iPad</h3>` + list.map(([k, j]) => `<div class="row" style="gap:8px"><button class="job" data-saved="${esc(k)}" type="button" style="flex:1"><span class="t">${esc(j.date || "")}</span><span><b>${esc(j.title)}</b><br><span class="a">${esc(j.project)} · edited ${esc(new Date(j.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" }))}</span></span></button><button class="btn" data-rmsaved="${esc(k)}" type="button" title="Remove from this iPad">Remove</button></div>`).join("") : ""; }
+  box.innerHTML = list.length ? `<h3 style="margin:8px 0 4px">On this iPad</h3>` + list.map(([k, j]) => `<div class="row" style="gap:8px"><button class="job" data-saved="${esc(k)}" type="button" style="flex:1"><span class="t">${esc(j.date || "")}</span><span><b>${esc(j.title)}</b>${j.report || j.state?.report ? ' <span class="a">· ' + esc(repName(j.report || j.state.report)) + "</span>" : ""}${(j.versions || []).length ? ' <span class="a">· ' + j.versions.length + " older version" + (j.versions.length > 1 ? "s" : "") + "</span>" : ""}<br><span class="a">${esc(j.project)} · edited ${esc(new Date(j.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" }))}</span></span></button><button class="btn" data-rmsaved="${esc(k)}" type="button" title="Remove from this iPad">Remove</button></div>`).join("") : ""; }
 $("#jobList").addEventListener("submit", async (e) => { e.preventDefault(); const em = $("#sbEmail").value.trim(), pw = $("#sbPass").value; const btn = e.target.querySelector("button"); btn.disabled = true;
   try { await sbAuth("password", { email: em, password: pw }); try { localStorage.setItem("erms-field-lastemail", em); } catch (x) {} members = null; loadJobs(jobsFor || today()); }
   catch (x) { btn.disabled = false; signInForm(x.code === "bad_login" ? "That email or password didn't work. Use the same login as ERMS on your computer." : x instanceof TypeError ? "No connection. Sign in once you have signal." : "Couldn't sign in: " + (x.message || x.code)); $("#sbEmail").value = em; } });
@@ -1292,7 +1371,7 @@ async function sendToErms(quiet) {
     const street = S.job?.address || (S.project || "").split(",")[0].trim();
     const row = { company_id: companyId, device_job_id: S.jobUid, event_id: isUuid(S.job?.id) ? S.job.id : null, title: S.job?.title || S.coc?.name || S.project || "Field job",
       project_address: street, job_date: S.job?.date || S.coc?.date || today(), notes: S.notes || "", photo_count: photoItems().length,
-      data: { csz: S.job?.csz || "", full_address: S.project || "", client: S.job?.client || "", technician: S.coc?.tech || "", grid_ft: S.gridFt, samples,
+      data: { csz: S.job?.csz || "", full_address: S.project || "", client: S.job?.client || "", technician: S.coc?.tech || "", grid_ft: S.gridFt, report: S.report || null, samples,
         legend: S.legend.filter((l) => l.label).map((l) => ({ color: l.color, label: l.label })), app: "ERMS Field", sent_at: new Date().toISOString(),
         diagram: { v: 1, pages: S.pages, legend: S.legend, coc: { tat: S.coc?.tat, an: S.coc?.an, instr: S.coc?.instr, labNo: S.coc?.labNo } } } };
     const saved = await sbFetch("/rest/v1/field_jobs?on_conflict=company_id,device_job_id", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(row) });
@@ -1358,8 +1437,62 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 setInterval(autoSend, 5 * 60 * 1000);
 if (S.sync?.busy) { S.sync.busy = false; }
 
-$("#newJob").onclick = () => { snapshot(); stashJob(); blankJob(); save(); renderAll(); showTab("samples"); fit();
-  hint("New job started. The previous one is saved: reopen it from Jobs → On this iPad."); $("#proj").focus(); };
+$("#newJob").onclick = async () => { const rep = await pickReport("Which report is the new job for?", "You can copy a diagram drawn for another report next."); if (!rep) return;
+  snapshot(); stashJob(true); blankJob(); S.report = rep; tagPages(); save(); renderAll(); showTab("samples"); fit();
+  hint(`New ${repName(rep)} job started. The previous one is saved: reopen it from Jobs → On this iPad.`); $("#proj").focus(); };
+
+// ------------------------------------------------------------------ one report per job; reuse a diagram drawn for another report
+function tagPages() { if (!S.report) return; for (const pg of S.pages) if (!(pg.reports || []).length) pg.reports = [S.report]; }
+let pickCb = null;
+function pickFrom(title, note, items) { return new Promise((ok) => { $("#pkT").textContent = title; $("#pkN").textContent = note || "";
+  $("#pkList").innerHTML = items.map((it, i) => `<button class="btn ${it.pri ? "pri" : ""}" data-pk="${i}" type="button">${esc(it.label)}${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</button>`).join("");
+  $("#pick").hidden = false; pickCb = (i) => { $("#pick").hidden = true; pickCb = null; ok(i == null ? null : items[i].value); }; }); }
+$("#pkList").onclick = (e) => { const b = e.target.closest("[data-pk]"); if (b && pickCb) pickCb(+b.dataset.pk); };
+$("#pkC").onclick = () => pickCb && pickCb(null);
+const pickReport = (title, note) => IN_CLAUDE ? Promise.resolve(S.report || "ASB_WRITER") : pickFrom(title, note, REPORTS.map(([k, n]) => ({ label: n, value: k })));
+const streetOf = (st) => String(st?.job?.address || (st?.project || "").split(",")[0] || "").trim();
+const addrKey = (a) => String(a || "").toLowerCase().replace(/\b(street|st|avenue|ave|road|rd|drive|dr|boulevard|blvd|lane|ln|court|ct|place|pl|way|circle|cir)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
+const drawnPages = (pages) => (pages || []).filter((p) => (p.walls || []).length || (p.rooms || []).length || (p.features || []).length);
+async function reuseCandidates() {
+  const eid = S.job?.id, ak = addrKey(streetOf(S)), here = jobKey(), out = [];
+  if (!eid && !ak) return out;
+  const same = (st) => (eid && st?.job?.id === eid) || (ak && addrKey(streetOf(st)) === ak);
+  for (const [k, j] of Object.entries(savedJobs())) { const st = j.state;
+    if (k === here || !same(st) || (st.report || "") === (S.report || "") || !drawnPages(st.pages).length) continue;
+    out.push({ src: "iPad", at: j.at, report: st.report || "", pages: st.pages, title: j.title }); }
+  if (!IN_CLAUDE && auth && navigator.onLine) {
+    try { const f = [eid && isUuid(eid) ? `event_id.eq.${eid}` : "", streetOf(S) ? `project_address.ilike.${encodeURIComponent(streetOf(S).replace(/[,()*]/g, " ").trim())}` : ""].filter(Boolean);
+      const rows = f.length ? await sbFetch(`/rest/v1/field_jobs?select=device_job_id,title,job_date,data,updated_at&or=(${f.join(",")})&order=updated_at.desc&limit=30`) : [];
+      for (const r of rows || []) { const d = r.data || {}, pages = d.diagram?.pages;
+        if (r.device_job_id === S.jobUid || !drawnPages(pages).length || (d.report || "") === (S.report || "")) continue;
+        if (out.some((o) => o.src === "iPad" && JSON.stringify(drawnPages(o.pages).map((p) => p.walls)) === JSON.stringify(drawnPages(pages).map((p) => p.walls)))) continue;
+        out.push({ src: "ERMS", at: Date.parse(r.updated_at) || 0, report: d.report || "", pages, title: r.title, tech: d.technician || "" }); } }
+    catch (e) {} }
+  return out.sort((a, b) => b.at - a.at); }
+async function offerReuse(auto) {
+  if (IN_CLAUDE) return; if (jobHasWork() && auto) return;
+  const c = await reuseCandidates();
+  if (!c.length) { if (!auto) hint(S.job || streetOf(S) ? "No other report's diagram for this address yet, on this iPad or in ERMS." : "Pick a job or type the project address first."); return; }
+  const fmt = (x) => new Date(x).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  const items = c.map((x, i) => ({ value: i, pri: i === 0, label: `${x.report ? repName(x.report) : "Diagram"} · ${drawnPages(x.pages).length} floor${drawnPages(x.pages).length === 1 ? "" : "s"}`,
+    sub: `${x.src === "iPad" ? "On this iPad" : "From ERMS" + (x.tech ? " (" + x.tech + ")" : "")} · ${fmt(x.at)}` }));
+  items.push({ value: -1, label: "No thanks, start with a blank diagram" });
+  const i = await pickFrom("Use a diagram you already drew?", `Copies the walls, rooms, floors and symbols into this ${repName(S.report)} job. The other report's samples, photos and shading are left out.`, items);
+  if (i == null || i < 0) return;
+  if (jobHasWork() && (await pickFrom("Replace this job's diagram?", "The diagram you have now is kept as an older version of this job.", [{ value: 1, pri: true, label: "Replace it" }, { value: 0, label: "Keep what I have" }])) !== 1) return;
+  if (jobHasWork()) stashJob(true);
+  snapshot(); copyDiagram(c[i].pages); stashJob(true); save(); renderAll(); fit(); hint("Diagram copied. Add this report's samples."); }
+function copyDiagram(pages) {   // geometry only: walls, rooms, symbols, floor names and backgrounds
+  const cl = (x) => JSON.parse(JSON.stringify(x || []));
+  S.pages = drawnPages(pages).map((p) => ({ ...blankPage(p.name, S.report ? [S.report] : []), walls: cl(p.walls), rooms: cl(p.rooms), features: cl(p.features), bg: p.bg ? JSON.parse(JSON.stringify(p.bg)) : null }));
+  if (!S.pages.length) S.pages = [blankPage("Floor 1", S.report ? [S.report] : [])];
+  S.cur = 0; S.legend = [{ id: uid(), color: COLORS[0], label: "" }]; S.activeColor = S.legend[0].id; }
+$("#reuseBtn").onclick = () => offerReuse(false);
+$("#verBtn").onclick = async () => { const j = savedJobs()[jobKey()], v = j?.versions || [];
+  if (!v.length) { hint("No older versions yet. One is kept every 10 minutes while you work, and each time you leave the job."); return; }
+  const i = await pickFrom("Older versions of this job", "Restoring keeps what you have now as a version too.", v.map((x, k) => ({ value: k,
+    label: new Date(x.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }), sub: `${x.samples} sample${x.samples === 1 ? "" : "s"} · ${x.pages} page${x.pages === 1 ? "" : "s"}` })));
+  if (i == null) return; const ver = v[i]; snapshot(); stashJob(true); restoreJob(ver.state); stashJob(true); save(); renderAll(); fit(); hint("Older version restored. What you had before is kept as a version."); };
 // ------------------------------------------------------------------ start (sample project so it opens mid-use)
 if (!IN_CLAUDE && !S.sampleCleared) { S.sampleCleared = true;
   if (!S.job && S.project === "Sample project – 123 Main St") Object.assign(S, { project: "", pages: [blankPage("Floor 1")], cur: 0, legend: [{ id: uid(), color: COLORS[0], label: "" }], sitePhotos: [], coc: {}, notes: "" });
@@ -1377,6 +1510,15 @@ if (IN_CLAUDE && !S.pages.some((p) => p.walls.length || p.samples.length) && !S.
   save();
 }
 renderAll(); setTool("wall"); gate();
+// On opening, ask before carrying on with the last job (like ERMS desktop's resume / start new).
+if (!IN_CLAUDE && (jobHasWork() || (S.notes || "").trim() || S.job || (S.project || "").trim() || (S.sitePhotos || []).length)) {
+  const n = allSamples().length, pg = S.pages.length, when = S.job?.date || S.coc?.date || "";
+  $("#rsWhat").textContent = [S.job?.title || S.project || "Untitled job", when && new Date(when + "T12:00").toLocaleDateString(),
+    `${n} sample${n === 1 ? "" : "s"}`, `${pg} page${pg === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+  $("#resume").hidden = false;
+  $("#rsGo").onclick = () => { $("#resume").hidden = true; };
+  $("#rsNew").onclick = () => { $("#resume").hidden = true; $("#newJob").click(); };
+  $("#rsJobs").onclick = () => { $("#resume").hidden = true; $("#jobsBtn").click(); }; }
 if ("ResizeObserver" in window) new ResizeObserver(render).observe(svg); else window.addEventListener("resize", render);
 requestAnimationFrame(fit);
 }

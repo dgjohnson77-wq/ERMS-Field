@@ -38,7 +38,7 @@ header h1 b{color:var(--acc)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 .btn:disabled{opacity:.4}
 .btn:focus-visible,.tool:focus-visible,.inp:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
-#sheet,#photoAsk,#dlg,#jobs,#gate,#ready{padding-top:max(16px,env(safe-area-inset-top))!important}
+#sheet,#photoAsk,#dlg,#resume,#pick,#jobs,#gate,#ready{padding-top:max(16px,env(safe-area-inset-top))!important}
 main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
 </style>
 <div id="app">
@@ -172,7 +172,10 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
   </div>
   <div class="pbody" id="tab-setup" hidden>
     <h3>Job</h3>
+    <p class="note" id="jobRep"></p>
     <button class="btn full" id="newJob" type="button">Start a new job</button>
+    <button class="btn full" id="reuseBtn" type="button">Copy a diagram from another report</button>
+    <button class="btn full" id="verBtn" type="button">Older versions of this job</button>
     <p class="note" id="acct" hidden></p>
     <p class="note">Starts a blank job. The current one stays saved on this iPad: reopen it from Jobs → On this iPad.</p>
     <h3>Grid</h3>
@@ -202,7 +205,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <div id="repList" class="replist"></div>
     <p class="note">This page's diagram, its samples and their photos only show up in the reports ticked here.</p>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 13 (Dec 20, 2026)</p>
+    <p class="note">ERMS Field version 14 (Dec 20, 2026)</p>
   </div>
 </aside>
 </main>
@@ -237,6 +240,16 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 #photoAsk .card{border-radius:18px;max-width:420px}
 #dlg{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:30;padding:16px}
 #dlg[hidden]{display:none}
+#resume{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:35;padding:16px}
+#resume[hidden]{display:none}
+#resume .card{border-radius:18px;max-width:440px}
+#resume .btn{margin-top:8px}
+#pick{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:36;padding:16px}
+#pick[hidden]{display:none}
+#pick .card{border-radius:18px;max-width:480px;max-height:86dvh;overflow-y:auto}
+#pick .picklist{display:grid;gap:8px}
+#pick .picklist .btn{text-align:left;display:block;width:100%}
+#pick .picklist .btn small{display:block;opacity:.75;font-weight:400;margin-top:2px}
 #dlg .card{border-radius:18px;max-width:420px}
 </style>
 <div id="sheet" hidden>
@@ -310,13 +323,15 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 <div id="ready" hidden style="position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:32;padding:16px"><div class="card" style="border-radius:18px;max-width:420px">
   <h2 id="rdT" style="margin-top:0">PDF ready</h2><p class="note" id="rdN"></p>
   <div class="acts"><button class="btn" id="rdC">Close</button><span style="display:flex;gap:8px"><button class="btn" id="rdDl">Download</button><button class="btn pri" id="rdGo">Share</button></span></div></div></div>
+<div id="pick" hidden><div class="card"><h2 id="pkT"></h2><p class="note" id="pkN"></p><div id="pkList" class="picklist"></div><button class="btn full" id="pkC" type="button">Cancel</button></div></div>
+<div id="resume" hidden><div class="card"><h2>Pick up where you left off?</h2><p class="note" id="rsWhat"></p><button class="btn pri full" id="rsGo" type="button">Resume this job</button><button class="btn full" id="rsNew" type="button">Start a new job</button><button class="btn full" id="rsJobs" type="button">Open the job list</button><p class="note">Starting new keeps this one: reopen it any time from Jobs → On this iPad.</p></div></div>
 <div id="dlg" hidden><div class="card"><h2 id="dlgT"></h2><input id="dlgI" class="inp"><p class="note" id="dlgN"></p><div class="acts"><button class="btn" id="dlgC">Cancel</button><button class="btn pri" id="dlgOk">OK</button></div></div></div>
 
 <div id="oldIos" style="position:fixed;top:0;right:0;bottom:0;left:0;z-index:99;background:#fff;color:#111;font:17px -apple-system,system-ui,sans-serif;padding:max(40px,env(safe-area-inset-top)) 24px 40px;text-align:center">
   <h2 style="margin:0 0 12px">ERMS Field can't run on this iPad's software</h2>
   <p>Update the iPad: Settings &gt; General &gt; Software Update (iPadOS 13 or newer), then open ERMS Field again.<br>Updating Chrome won't help: on an iPad every browser uses the iPad's own Safari engine.</p></div>
 <script>
-var _a, _b, _c, _d, _e;
+var _a, _b, _c, _d, _e, _f, _g, _h;
 {
   let featSVG2 = function(f) {
     const w = f.w, h = w / 2, st = 'fill="none" stroke="#1d2a22" stroke-width=".08"', sx = f.flip ? -1 : 1;
@@ -351,6 +366,36 @@ var _a, _b, _c, _d, _e;
       }
     }
     return best;
+  }, safeName2 = function(n, fb = "Unnamed") {
+    let s = String(n || "").replace(/[<>:"/\\|?*\x00-\x1f]/g, " ").replace(/#/g, "No. ").replace(/\s+/g, " ").trim().replace(/[. ]+$/, "");
+    if (/^(CON|PRN|AUX|NUL|COM\d|LPT\d)$/i.test(s)) s = "_" + s;
+    return s.slice(0, 90) || fb;
+  }, isCompany2 = function(name) {
+    const words = (name || "").trim().split(/\s+/).filter(Boolean).map((w) => w.toLowerCase());
+    if (!words.length) return false;
+    if (words.some((w) => COMPANY_WORDS.has(w.replace(/^[,.()]+|[,.()]+$/g, "")) || COMPANY_WORDS.has(w)) || /\d/.test(name)) return true;
+    if (words.includes("&") || words.includes("+")) return true;
+    const toks = name.trim().split(/\s+/);
+    if (name !== name.toUpperCase() && toks.some((w) => w.length >= 2 && w.length <= 5 && /^[A-Za-z]+$/.test(w) && w === w.toUpperCase())) return true;
+    if (words.length === 1 || words.length <= 3 && toks.every((w) => w.length <= 4 && w === w.toUpperCase())) return true;
+    return words.length > 4;
+  }, clientFolder2 = function(name, commercial) {
+    let n = String(name || "").replace(/\s+/g, " ").trim();
+    if (!n) return "No client";
+    if (commercial === true) return safeName2(n);
+    const allCase = n === n.toUpperCase() || n === n.toLowerCase();
+    if (commercial === false) {
+      if (allCase) n = titleCase(n);
+    } else {
+      if (allCase && !isCompany2(n)) n = titleCase(n);
+    }
+    const m = n.match(/^([A-Za-z.'-]+) & ([A-Za-z.'-]+) ([A-Za-z.'-]+)$/);
+    if (m && (commercial === false || !isCompany2(n.replace("&", "")))) return safeName2(`${m[3]}, ${m[1]} & ${m[2]}`);
+    if (n.includes(",") || commercial !== false && isCompany2(n) || !n.includes(" ")) return safeName2(n);
+    const parts = n.split(" "), suf = [];
+    while (parts.length > 2 && NAME_SUFFIXES.has(parts[parts.length - 1].toLowerCase())) suf.unshift(parts.pop());
+    const last = parts.pop();
+    return safeName2(`${last}${suf.length ? " " + suf.join(" ") : ""}, ${parts.join(" ")}`);
   }, storeOk2 = function(ok) {
     storeBad = !ok;
     let b = document.getElementById("storeWarn");
@@ -972,6 +1017,7 @@ var _a, _b, _c, _d, _e;
     b.classList.toggle("need", !r.length);
     $("#repList").innerHTML = REPORTS.map(([k, n]) => `<label><input type="checkbox" data-rep="${k}" ${r.includes(k) ? "checked" : ""}> ${esc(n)}</label>`).join("");
   }, renderSetup2 = function() {
+    $("#jobRep").textContent = S.report ? "This job is for the " + repName(S.report) + " report." : "No report picked for this job yet (Start a new job to pick one).";
     $("#xStart").value = S.xrfStart;
     $("#askPhoto").checked = S.askPhoto;
     $("#gridFt").value = S.gridFt;
@@ -994,6 +1040,12 @@ var _a, _b, _c, _d, _e;
     for (const { s, pg } of allSamples()) if (!only || only.includes(pg)) for (const id of s.photos || []) out.push({ id, s, title: s.type === XRF ? `XRF #${s.num}` : `Sample ${s.num}`, sub: s.type === XRF ? xrfText(s) || "XRF reading" : matText(s) || "Material not set", loc: [s.location, S.pages.length > 1 ? pg.name : ""].filter(Boolean).join(" \xB7 ") });
     for (const p of S.sitePhotos) out.push({ id: p.id, site: p, title: p.caption || "Site photo", sub: "", loc: "" });
     return out;
+  }, fileFor2 = function(kind) {
+    var _a2, _b2, _c2, _d2, _e2;
+    const now = /* @__PURE__ */ new Date(), tm = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/:/g, "-").replace(/\s+/g, " ");
+    const date = ((_a2 = S.job) == null ? void 0 : _a2.date) || ((_b2 = S.coc) == null ? void 0 : _b2.date) || today(), addr = safeName2(streetOf(S), "No address"), rep = S.report ? REPORT_FOLDERS[S.report] || repName(S.report) : "Other";
+    const name = `${addr} - ${S.report ? repName(S.report) : "Field"} - ${kind} - ${date} ${tm}.pdf`.replace(/[<>:"/\\|?*]+/g, " ");
+    return { name, dir: [clientFolder2((_c2 = S.job) == null ? void 0 : _c2.client, (_e2 = (_d2 = S.job) == null ? void 0 : _d2.commercial) != null ? _e2 : null), addr, rep, `Field Documents (${date})`], file: `${kind} - ${tm}.pdf` };
   }, C2 = function() {
     S.coc = S.coc || {};
     const c = S.coc;
@@ -1007,7 +1059,7 @@ var _a, _b, _c, _d, _e;
     if (c.an) return c.an.filter((a) => opts.includes(a));
     return [...new Set(cocRows().map(({ s }) => AUTO_AN[s.type]).filter((a) => a && opts.includes(a)))];
   }, renderCoc2 = function() {
-    var _a2, _b2, _c2, _d2, _e2, _f;
+    var _a2, _b2, _c2, _d2, _e2, _f2;
     const c = C2();
     $("#cName").value = (_b2 = (_a2 = c.name) != null ? _a2 : S.project) != null ? _b2 : "";
     $("#cAddr").value = (_d2 = (_c2 = c.addr) != null ? _c2 : S.project) != null ? _d2 : "";
@@ -1015,7 +1067,7 @@ var _a, _b, _c, _d, _e;
     $("#cDate").value = c.date;
     $("#cLabNo").value = c.labNo || "";
     $("#cInstr").value = c.instr;
-    $("#cSigName").value = (_f = (_e2 = c.sigName) != null ? _e2 : c.tech) != null ? _f : "";
+    $("#cSigName").value = (_f2 = (_e2 = c.sigName) != null ? _e2 : c.tech) != null ? _f2 : "";
     $("#cLab").value = K.lab;
     $("#cLabEm").value = K.labEmail;
     for (const [id, k] of [["kName", "name"], ["kAddr", "addr"], ["kPhone", "phone"], ["kEmail", "email"], ["kTitle", "title"], ["kInstr", "instr"], ["kTats", "tats"], ["kAns", "ans"], ["kTerms", "terms"]]) $("#" + id).value = K[k];
@@ -1032,12 +1084,14 @@ var _a, _b, _c, _d, _e;
     if (c.sig) loadImg(c.sig).then((im) => pg2.drawImage(im, 0, 0, pad.width, pad.height)).catch(() => {
     });
     $("#sigNote").textContent = c.sig ? `Signed ${c.sigAt || ""}` : "Sign with your finger or pencil.";
-  }, deliver2 = function(blob, name, opt = {}) {
+  }, deliver2 = function(blob, f, opt = {}) {
+    if (typeof f === "string") f = { name: f, dir: [], file: f };
+    const name = f.name, where = ["On My iPad", "ERMS Field", ...f.dir || []].join(" \u203A ");
     if (downloads) return downloads.save({ filename: name, data: blob }).then(() => "saved");
     if (NATIVE) return new Promise((ok) => {
       $("#rdT").textContent = opt.title || "PDF ready";
       $("#rdDl").textContent = "Save to Files";
-      $("#rdN").textContent = opt.note || `${name} \u2014 Save keeps it in the Files app (On My iPad \u203A ERMS Field). Share sends it to Mail, Print, AirDrop and more.`;
+      $("#rdN").textContent = opt.note || `${f.file || name} \u2014 Save keeps it in the Files app (${where}). Share sends it to Mail, Print, AirDrop and more.`;
       $("#ready").hidden = false;
       const done = (r) => {
         $("#ready").hidden = true;
@@ -1045,14 +1099,14 @@ var _a, _b, _c, _d, _e;
         ok(r);
       };
       $("#rdC").onclick = () => done("closed");
-      $("#rdDl").onclick = () => nativeSave(blob, name).then(() => {
-        hint2("Saved to Files \u203A On My iPad \u203A ERMS Field.");
+      $("#rdDl").onclick = () => nativeSave(blob, f).then((r) => {
+        hint2("Saved to Files \u203A On My iPad \u203A ERMS Field \u203A " + r.path.replace(/\//g, " \u203A "));
         done("saved");
       }, (e) => {
         hint2("Couldn't save: " + (e.message || e));
         done("closed");
       });
-      $("#rdGo").onclick = () => nativeSave(blob, name).then((uri) => window.Capacitor.Plugins.Share.share({ title: opt.subject || name, text: opt.text, files: [uri] })).then(() => done("shared"), (e) => {
+      $("#rdGo").onclick = () => nativeSave(blob, f).then((r) => window.Capacitor.Plugins.Share.share({ title: opt.subject || name, text: opt.text, files: [r.uri] })).then(() => done("shared"), (e) => {
         if (!/cancel/i.test(String(e && e.message))) hint2("Couldn't share: " + (e.message || e));
         done("cancelled");
       });
@@ -1131,16 +1185,21 @@ var _a, _b, _c, _d, _e;
     $("#jobList").innerHTML = bar + (shown.length ? shown.map(({ j, i }) => {
       var _a3;
       return `<button class="job ${j.id === curId ? "on" : ""}" data-i="${i}" type="button"><span class="t">${esc(j.all_day ? "All day" : j.t)}</span>
-    <span><b>${esc(j.title || j.client || "Job")}</b>${savedJobs()[j.id] && j.id !== ((_a3 = S.job) == null ? void 0 : _a3.id) ? ' <span class="a">\xB7 saved on this iPad</span>' : ""}<br><span class="a">${esc([j.address, j.csz].filter(Boolean).join(", "))}${j.techs ? " \xB7 " + esc(j.techs) : ""}</span>${j.d ? `<br><span class="a">${esc(j.d)}</span>` : ""}</span></button>`;
+    <span><b>${esc(j.title || j.client || "Job")}</b>${Object.keys(savedJobs()).some((k) => k === j.id || k.startsWith(j.id + "|")) && j.id !== ((_a3 = S.job) == null ? void 0 : _a3.id) ? ' <span class="a">\xB7 saved on this iPad</span>' : ""}<br><span class="a">${esc([j.address, j.csz].filter(Boolean).join(", "))}${j.techs ? " \xB7 " + esc(j.techs) : ""}</span>${j.d ? `<br><span class="a">${esc(j.d)}</span>` : ""}</span></button>`;
     }).join("") : empty);
     $("#jNote").textContent = shown.length ? `${shown.length} job${shown.length > 1 ? "s" : ""}${all || IN_CLAUDE ? "" : " assigned to you"} \xB7 read from ERMS` : "";
-  }, stashJob2 = function() {
-    var _a2, _b2, _c2;
+  }, stashJob2 = function(boundary) {
+    var _a2, _b2, _c2, _d2;
     const has = jobHasWork() || (S.notes || "").trim() || S.job;
     if (!has) return;
-    const all = savedJobs(), st = {};
-    for (const k of JOB_FIELDS) st[k] = S[k];
-    all[jobKey()] = { at: Date.now(), title: ((_a2 = S.job) == null ? void 0 : _a2.title) || S.project || "Untitled job", project: S.project || "", date: ((_b2 = S.job) == null ? void 0 : _b2.date) || ((_c2 = S.coc) == null ? void 0 : _c2.date) || "", state: st };
+    const all = savedJobs(), key = jobKey(), pick = {};
+    for (const k of JOB_FIELDS) pick[k] = S[k];
+    const txt = JSON.stringify(pick), st = JSON.parse(txt), prev = all[key];
+    let versions = (prev == null ? void 0 : prev.versions) || [];
+    if ((prev == null ? void 0 : prev.state) && JSON.stringify(prev.state) !== txt && (boundary || Date.now() - (((_a2 = versions[0]) == null ? void 0 : _a2.at) || 0) > VER_GAP))
+      versions = [{ at: prev.at, samples: stateSamples(prev.state), pages: (prev.state.pages || []).length, state: prev.state }, ...versions].slice(0, VER_MAX);
+    if ((prev == null ? void 0 : prev.state) && JSON.stringify(prev.state) === txt && !boundary) return;
+    all[key] = { at: Date.now(), title: ((_b2 = S.job) == null ? void 0 : _b2.title) || S.project || "Untitled job", project: S.project || "", date: ((_c2 = S.job) == null ? void 0 : _c2.date) || ((_d2 = S.coc) == null ? void 0 : _d2.date) || "", report: S.report || "", state: st, versions };
     writeJobs2(all);
   }, blankJob2 = function() {
     Object.assign(S, {
@@ -1155,20 +1214,24 @@ var _a, _b, _c, _d, _e;
       job: null,
       notes: "",
       sync: null,
+      report: "",
       jobUid: "fj_" + uid() + uid()
     });
     S.activeColor = S.legend[0].id;
   }, restoreJob2 = function(st) {
     var _a2;
     blankJob2();
-    for (const k of JOB_FIELDS) if (st[k] !== void 0) S[k] = st[k];
+    for (const k of JOB_FIELDS) if (st[k] !== void 0) S[k] = JSON.parse(JSON.stringify(st[k]));
     if (!((_a2 = S.pages) == null ? void 0 : _a2.length)) S.pages = [blankPage("Floor 1")];
     S.cur = Math.min(S.cur || 0, S.pages.length - 1);
   }, renderSavedJobs2 = function() {
     const all = savedJobs(), cur2 = jobKey(), list2 = Object.entries(all).filter(([k]) => k !== cur2).sort((a, b) => b[1].at - a[1].at);
     const box = $("#jSaved");
     if (!box) return;
-    box.innerHTML = list2.length ? `<h3 style="margin:8px 0 4px">On this iPad</h3>` + list2.map(([k, j]) => `<div class="row" style="gap:8px"><button class="job" data-saved="${esc(k)}" type="button" style="flex:1"><span class="t">${esc(j.date || "")}</span><span><b>${esc(j.title)}</b><br><span class="a">${esc(j.project)} \xB7 edited ${esc(new Date(j.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" }))}</span></span></button><button class="btn" data-rmsaved="${esc(k)}" type="button" title="Remove from this iPad">Remove</button></div>`).join("") : "";
+    box.innerHTML = list2.length ? `<h3 style="margin:8px 0 4px">On this iPad</h3>` + list2.map(([k, j]) => {
+      var _a2;
+      return `<div class="row" style="gap:8px"><button class="job" data-saved="${esc(k)}" type="button" style="flex:1"><span class="t">${esc(j.date || "")}</span><span><b>${esc(j.title)}</b>${j.report || ((_a2 = j.state) == null ? void 0 : _a2.report) ? ' <span class="a">\xB7 ' + esc(repName(j.report || j.state.report)) + "</span>" : ""}${(j.versions || []).length ? ' <span class="a">\xB7 ' + j.versions.length + " older version" + (j.versions.length > 1 ? "s" : "") + "</span>" : ""}<br><span class="a">${esc(j.project)} \xB7 edited ${esc(new Date(j.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" }))}</span></span></button><button class="btn" data-rmsaved="${esc(k)}" type="button" title="Remove from this iPad">Remove</button></div>`;
+    }).join("") : "";
   }, gate2 = function() {
     if (IN_CLAUDE) return;
     $("#gate").hidden = !!auth;
@@ -1229,8 +1292,30 @@ var _a, _b, _c, _d, _e;
     renderAll2();
     fit2();
     hint2("Loaded the ERMS copy. This iPad's previous version is kept under Jobs, On this iPad.");
+  }, tagPages2 = function() {
+    if (!S.report) return;
+    for (const pg of S.pages) if (!(pg.reports || []).length) pg.reports = [S.report];
+  }, pickFrom2 = function(title, note, items) {
+    return new Promise((ok) => {
+      $("#pkT").textContent = title;
+      $("#pkN").textContent = note || "";
+      $("#pkList").innerHTML = items.map((it, i) => `<button class="btn ${it.pri ? "pri" : ""}" data-pk="${i}" type="button">${esc(it.label)}${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</button>`).join("");
+      $("#pick").hidden = false;
+      pickCb = (i) => {
+        $("#pick").hidden = true;
+        pickCb = null;
+        ok(i == null ? null : items[i].value);
+      };
+    });
+  }, copyDiagram2 = function(pages) {
+    const cl = (x) => JSON.parse(JSON.stringify(x || []));
+    S.pages = drawnPages(pages).map((p) => ({ ...blankPage(p.name, S.report ? [S.report] : []), walls: cl(p.walls), rooms: cl(p.rooms), features: cl(p.features), bg: p.bg ? JSON.parse(JSON.stringify(p.bg)) : null }));
+    if (!S.pages.length) S.pages = [blankPage("Floor 1", S.report ? [S.report] : [])];
+    S.cur = 0;
+    S.legend = [{ id: uid(), color: COLORS[0], label: "" }];
+    S.activeColor = S.legend[0].id;
   };
-  var featSVG = featSVG2, wallSnap = wallSnap2, storeOk = storeOk2, persistNow = persistNow2, writeJobs = writeJobs2, setTool = setTool2, hint = hint2, toW = toW2, ends = ends2, snapPt = snapPt2, angleSnap = angleSnap2, qpt = qpt2, wallDist = wallDist2, hitTest = hitTest2, nearestRoom = nearestRoom2, fmtNum = fmtNum2, nextXrf = nextXrf2, nextNum = nextNum2, wallPath = wallPath2, sceneSVG = sceneSVG2, render = render2, renderAll = renderAll2, endPtr = endPtr2, setToolSilently = setToolSilently2, renameRoom = renameRoom2, zoomBy = zoomBy2, bounds = bounds2, fit = fit2, paintAt = paintAt2, syncType = syncType2, airVol = airVol2, xrfChips = xrfChips2, openSheet = openSheet2, mats = mats2, closeSheet = closeSheet2, ask = ask2, syncSelBar = syncSelBar2, parseXrfPages = parseXrfPages2, parseXrfCsv = parseXrfCsv2, applyXrf = applyXrf2, showTab = showTab2, renderSamples = renderSamples2, usedSymbols = usedSymbols2, symbolSVG = symbolSVG2, renderLegend = renderLegend2, renderPages = renderPages2, renderReports = renderReports2, renderSetup = renderSetup2, renderBg = renderBg2, photoItems = photoItems2, C = C2, analyses = analyses2, renderCoc = renderCoc2, drawSig = drawSig2, deliver = deliver2, showAcct = showAcct2, signInForm = signInForm2, parseRows = parseRows2, jobMsg = jobMsg2, renderJobs = renderJobs2, stashJob = stashJob2, blankJob = blankJob2, restoreJob = restoreJob2, renderSavedJobs = renderSavedJobs2, gate = gate2, renderNotes = renderNotes2, syncLine = syncLine2, countsOf = countsOf2, loadErmsCopy = loadErmsCopy2;
+  var featSVG = featSVG2, wallSnap = wallSnap2, safeName = safeName2, isCompany = isCompany2, clientFolder = clientFolder2, storeOk = storeOk2, persistNow = persistNow2, writeJobs = writeJobs2, setTool = setTool2, hint = hint2, toW = toW2, ends = ends2, snapPt = snapPt2, angleSnap = angleSnap2, qpt = qpt2, wallDist = wallDist2, hitTest = hitTest2, nearestRoom = nearestRoom2, fmtNum = fmtNum2, nextXrf = nextXrf2, nextNum = nextNum2, wallPath = wallPath2, sceneSVG = sceneSVG2, render = render2, renderAll = renderAll2, endPtr = endPtr2, setToolSilently = setToolSilently2, renameRoom = renameRoom2, zoomBy = zoomBy2, bounds = bounds2, fit = fit2, paintAt = paintAt2, syncType = syncType2, airVol = airVol2, xrfChips = xrfChips2, openSheet = openSheet2, mats = mats2, closeSheet = closeSheet2, ask = ask2, syncSelBar = syncSelBar2, parseXrfPages = parseXrfPages2, parseXrfCsv = parseXrfCsv2, applyXrf = applyXrf2, showTab = showTab2, renderSamples = renderSamples2, usedSymbols = usedSymbols2, symbolSVG = symbolSVG2, renderLegend = renderLegend2, renderPages = renderPages2, renderReports = renderReports2, renderSetup = renderSetup2, renderBg = renderBg2, photoItems = photoItems2, fileFor = fileFor2, C = C2, analyses = analyses2, renderCoc = renderCoc2, drawSig = drawSig2, deliver = deliver2, showAcct = showAcct2, signInForm = signInForm2, parseRows = parseRows2, jobMsg = jobMsg2, renderJobs = renderJobs2, stashJob = stashJob2, blankJob = blankJob2, restoreJob = restoreJob2, renderSavedJobs = renderSavedJobs2, gate = gate2, renderNotes = renderNotes2, syncLine = syncLine2, countsOf = countsOf2, loadErmsCopy = loadErmsCopy2, tagPages = tagPages2, pickFrom = pickFrom2, copyDiagram = copyDiagram2;
   if (!("PointerEvent" in window)) throw new Error("This iPad's Safari is too old for ERMS Field (needs iPadOS 13 or newer).");
   (_a = document.getElementById("oldIos")) == null ? void 0 : _a.remove();
   const $ = (s) => document.querySelector(s);
@@ -1333,6 +1418,23 @@ var _a, _b, _c, _d, _e;
     ["TO15", "TO-15 VOC"]
   ];
   const repName = (k) => (REPORTS.find((r) => r[0] === k) || [k, k])[1];
+  const REPORT_FOLDERS = {
+    ASB_WRITER: "Asbestos Inspection",
+    CLEAR: "Asbestos Clearance",
+    LEAD_WRITER: "Lead Inspection",
+    LEAD_CLEAR: "Lead Clearance",
+    IAQ: "Indoor Air Quality",
+    SOIL_LEAD: "Lead Soil Inspection",
+    CAM17: "CAM 17 Metals",
+    IAQ_PART: "Indoor Air Quality Particulate",
+    PCB: "PCB Inspection",
+    TO15: "TO-15 VOC Inspection",
+    COMBUSTION: "Combustion By-Products",
+    LEGIONELLA: "Legionella",
+    DUST: "Dust Characterization"
+  };
+  const COMPANY_WORDS = /* @__PURE__ */ new Set(["&", "air", "america", "and", "apartments", "architects", "assn", "association", "assurant", "bank", "brokers", "brookhollow", "builder", "builders", "builders,", "capital", "center", "centre", "church", "city", "civil", "co", "co.", "coast", "college", "communities", "community", "companies", "company", "concepts", "conditioning", "construction", "consulting", "contracting", "contractor", "contractors", "corp", "corp.", "corporation", "county", "creative", "custom", "customer", "dated", "demolition", "dental", "design", "designs", "developers", "development", "disposal", "district", "diversified", "door", "doors", "education", "electric", "engineering", "enterprises", "environmental", "equipment", "estate", "excavating", "families", "family", "fire", "flooring", "foundation", "general", "genesis", "global", "group", "health", "heating", "hines", "hoa", "holdings", "homes", "hospital", "housing", "hybrid", "imaging", "inc", "inc.", "industries", "innovative", "inspection", "inspections", "insurance", "integrity", "international", "investment", "investments", "kitchen", "l.l.c.", "l.p.", "lab", "laboratory", "labs", "landscapes", "landscaping", "lennar", "line", "living", "llc", "llp", "loan", "lodge", "logistic", "logistics", "lp", "ltd", "management", "marquand", "medical", "method", "mgmt", "ministries", "mobility", "north", "of", "office", "opportunities", "pacific", "partners", "partnership", "phase", "plumbing", "pm", "point", "prestigious", "prime", "properties", "property", "pros", "protection", "real", "realty", "realty,", "rebuilt", "recycling", "remodel", "remodeling", "renovation", "renovations", "restaurant", "restoration", "revocable", "roofing", "sample", "school", "schools", "services", "sharp", "shoring", "socal", "solutions", "state", "steel", "storage", "strategic", "testing", "the", "thrive", "trenching", "trust", "trustee", "unified", "university", "ventures", "villa", "vixxo", "waste", "water", "window", "windows", "zero"]), NAME_SUFFIXES = /* @__PURE__ */ new Set(["esq", "ii", "iii", "iv", "jr", "jr.", "md", "phd", "sr", "sr."]);
+  const titleCase = (n) => n.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
   let S;
   try {
     S = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -2238,7 +2340,7 @@ var _a, _b, _c, _d, _e;
     hint2("Building the PDF\u2026");
     try {
       const doc = await buildDiagramDoc();
-      const blob = doc.output("blob"), name = (S.project || "site-diagram").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, " ") + " - diagram.pdf";
+      const blob = doc.output("blob"), name = fname("Diagram");
       const r = await deliver2(blob, name, { title: "Diagram PDF ready" });
       hint2(r === "saved" || r === "shared" ? "PDF ready." : "");
     } catch (e) {
@@ -2320,7 +2422,7 @@ var _a, _b, _c, _d, _e;
     r.onload = () => ok(r.result);
     r.readAsDataURL(b);
   });
-  const fname = (t) => (S.project || "job").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, " ") + " - " + t + ".pdf";
+  const fname = (kind) => fileFor2(kind);
   async function savePdf(doc, name) {
     const blob = doc.output("blob");
     await deliver2(blob, name);
@@ -2369,7 +2471,7 @@ var _a, _b, _c, _d, _e;
         btn.disabled = false;
         return;
       }
-      await savePdf(doc, fname("photos"));
+      await savePdf(doc, fname("Photos"));
       hint2("Photo pages ready.");
     } catch (e) {
       hint2((e == null ? void 0 : e.code) === "declined" ? "Download cancelled." : "Couldn't make the photo pages: " + (e.message || e.code || e));
@@ -2553,16 +2655,24 @@ var _a, _b, _c, _d, _e;
     const left = [...String(K.addr || "").split("\n"), K.phone && "Phone: " + K.phone, K.email && "Email: " + K.email].filter(Boolean);
     left.forEach((t, i) => doc.text(t, M, y + 13 + i * 12));
     const dt = c.date ? (/* @__PURE__ */ new Date(c.date + "T12:00")).toLocaleDateString() : "", rx = 330;
-    [["Project Name:", (_b2 = (_a2 = c.name) != null ? _a2 : S.project) != null ? _b2 : ""], ["Project Address:", (_d2 = (_c2 = c.addr) != null ? _c2 : S.project) != null ? _d2 : ""], ["Sampling Technician:", c.tech || ""], ["Date:", dt]].forEach(([k, v], i) => {
-      const yy = y + i * 14;
-      doc.setFont("helvetica", "bold");
-      doc.text(k, rx, yy);
+    let ry = y;
+    [["Project Name:", (_b2 = (_a2 = c.name) != null ? _a2 : S.project) != null ? _b2 : ""], ["Project Address:", (_d2 = (_c2 = c.addr) != null ? _c2 : S.project) != null ? _d2 : ""], ["Sampling Technician:", c.tech || ""], ["Date:", dt]].forEach(([k, v]) => {
       doc.setFont("helvetica", "normal");
-      doc.text(doc.splitTextToSize(String(v), R - rx - 106)[0] || "", rx + 106, yy);
+      doc.setFontSize(9.5);
+      const lines = String(v || "").split("\n").flatMap((t) => doc.splitTextToSize(t.trim(), R - rx - 108)).filter((t, i, a) => t || a.length === 1).slice(0, 4);
+      if (!lines.length) lines.push("");
+      doc.setFont("helvetica", "bold");
+      doc.text(k, rx, ry);
+      doc.setFont("helvetica", "normal");
       doc.setDrawColor(170);
-      doc.line(rx + 104, yy + 3, R, yy + 3);
+      lines.forEach((ln, j) => {
+        const yy = ry + j * 12;
+        doc.text(ln, rx + 106, yy);
+        doc.line(rx + 104, yy + 3, R, yy + 3);
+      });
+      ry += 14 + (lines.length - 1) * 12;
     });
-    y += Math.max(13 + left.length * 12, 56) + 4;
+    y += Math.max(13 + left.length * 12, ry - y, 56) + 4;
     doc.setDrawColor(60);
     doc.rect(M, y, R - M, 30);
     doc.setFont("helvetica", "bold");
@@ -2683,7 +2793,7 @@ var _a, _b, _c, _d, _e;
     b.disabled = false;
   };
   $("#cocMail").onclick = async () => {
-    var _a2, _b2, _c2, _d2, _e2, _f;
+    var _a2, _b2, _c2, _d2, _e2, _f2;
     const b = $("#cocMail");
     if (!cocRows().length) {
       hint2("Add samples first. The COC lists every sample except XRF readings.");
@@ -2700,16 +2810,16 @@ var _a, _b, _c, _d, _e;
     b.disabled = true;
     hint2("Building the COC\u2026");
     try {
-      const doc = await buildCoc(), name = fname("COC"), blob = doc.output("blob"), c = C2();
+      const doc = await buildCoc(), fileC = fname("COC"), name = fileC.name, blob = doc.output("blob"), c = C2();
       const subject = `${K.title || "Chain of Custody"} \u2013 ${(_d2 = (_c2 = c.name) != null ? _c2 : S.project) != null ? _d2 : ""}`, body = `Hello${K.lab ? " " + K.lab : ""},
 
-Attached is the chain of custody for ${(_f = (_e2 = c.name) != null ? _e2 : S.project) != null ? _f : "this job"} (${cocRows().length} samples, ${C2().tat || "standard"} turn around).
+Attached is the chain of custody for ${(_f2 = (_e2 = c.name) != null ? _e2 : S.project) != null ? _f2 : "this job"} (${cocRows().length} samples, ${C2().tat || "standard"} turn around).
 
 Thank you,
 ${c.tech || K.name}`;
       if (!IN_CLAUDE) {
         b.disabled = false;
-        const r = await deliver2(blob, name, {
+        const r = await deliver2(blob, fileC, {
           title: "Email the COC",
           subject,
           text: body,
@@ -2741,10 +2851,32 @@ ${c.tech || K.name}`;
     r.onerror = no;
     r.readAsDataURL(blob);
   });
-  async function nativeSave(blob, name) {
+  async function nativeSave(blob, f) {
     const FS = window.Capacitor.Plugins.Filesystem;
-    const res = await FS.writeFile({ path: name, data: await blobB64(blob), directory: "DOCUMENTS", recursive: true });
-    return res.uri;
+    const fk = (n) => String(n).toLowerCase().replace(/[^a-z0-9]/g, "");
+    let path = "";
+    for (const part of f.dir || []) {
+      let use = part;
+      try {
+        const r = await FS.readdir({ path: path || "", directory: "DOCUMENTS" });
+        const hit = (r.files || []).find((x) => (x.type ? x.type === "directory" : true) && fk(x.name || x) === fk(part));
+        if (hit) use = hit.name || hit;
+      } catch (e) {
+      }
+      path = path ? path + "/" + use : use;
+    }
+    const stem = (f.file || f.name || "file.pdf").replace(/\.pdf$/i, "");
+    let target = (path ? path + "/" : "") + stem + ".pdf";
+    for (let n = 2; n < 50; n++) {
+      try {
+        await FS.stat({ path: target, directory: "DOCUMENTS" });
+        target = (path ? path + "/" : "") + `${stem} (${n}).pdf`;
+      } catch (e) {
+        break;
+      }
+    }
+    const res = await FS.writeFile({ path: target, data: await blobB64(blob), directory: "DOCUMENTS", recursive: true });
+    return { uri: res.uri, path: target };
   }
   const AKEY = "erms-field-auth";
   let auth = null;
@@ -2812,7 +2944,7 @@ ${c.tech || K.name}`;
   async function restJobs(d) {
     const lo = /* @__PURE__ */ new Date(d + "T00:00"), hi = new Date(lo);
     hi.setDate(hi.getDate() + 1);
-    const ev = await rest(`calendar_events?select=id,title,description,starts_at,all_day,assigned_to,assigned_ext,clients(name),client_sites(address,csz)&starts_at=gte.${encodeURIComponent(lo.toISOString())}&starts_at=lt.${encodeURIComponent(hi.toISOString())}&order=starts_at`);
+    const ev = await rest(`calendar_events?select=id,title,description,starts_at,all_day,assigned_to,assigned_ext,clients(name,commercial),client_sites(address,csz)&starts_at=gte.${encodeURIComponent(lo.toISOString())}&starts_at=lt.${encodeURIComponent(hi.toISOString())}&order=starts_at`);
     members = members || await rest("memberships?select=user_id,display_name,jobber_user_id,role&active=eq.true").catch(() => []);
     try {
       if (members.length) localStorage.setItem("erms-field-members", JSON.stringify(members));
@@ -2820,7 +2952,7 @@ ${c.tech || K.name}`;
     }
     const me = members.find((m) => m.user_id === auth.uid) || {};
     const list2 = ev.map((e) => {
-      var _a2, _b2, _c2;
+      var _a2, _b2, _c2, _d2, _e2;
       return {
         id: e.id,
         title: e.title,
@@ -2828,8 +2960,9 @@ ${c.tech || K.name}`;
         d: (e.description || "").slice(0, 300),
         all_day: e.all_day,
         client: ((_a2 = e.clients) == null ? void 0 : _a2.name) || "",
-        address: ((_b2 = e.client_sites) == null ? void 0 : _b2.address) || "",
-        csz: ((_c2 = e.client_sites) == null ? void 0 : _c2.csz) || "",
+        commercial: (_c2 = (_b2 = e.clients) == null ? void 0 : _b2.commercial) != null ? _c2 : null,
+        address: ((_d2 = e.client_sites) == null ? void 0 : _d2.address) || "",
+        csz: ((_e2 = e.client_sites) == null ? void 0 : _e2.csz) || "",
         t: new Date(e.starts_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
         techs: members.filter((m) => (e.assigned_to || []).includes(m.user_id) || m.jobber_user_id && (e.assigned_ext || []).includes(m.jobber_user_id)).map((m) => m.display_name).join(", ")
       };
@@ -2934,15 +3067,22 @@ ${c.tech || K.name}`;
   }
   const jobHasWork = () => S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length || Object.keys(p.cells).length);
   async function useJob(j) {
-    var _a2;
+    var _a2, _b2;
     const addr = [j.address, j.csz].filter(Boolean).join(", ");
-    if (!S.job && !savedJobs()[j.id] && (jobHasWork() || (S.notes || "").trim())) {
+    const rep = await pickReport(`Which report is this for?`, j.title || addr);
+    if (!rep) return;
+    const key = j.id + "|" + rep;
+    if (!S.job && !savedJobs()[key] && (jobHasWork() || (S.notes || "").trim())) {
       S.job = { id: j.id };
+      S.report = rep;
     }
-    await switchTo(j.id, () => {
+    await switchTo(key, () => {
       S.job = { id: j.id };
+      S.report = rep;
     });
-    S.job = { id: j.id, title: j.title, client: j.client, address: j.address, csz: j.csz, date: ((_a2 = S.job) == null ? void 0 : _a2.date) || jobsFor };
+    S.report = rep;
+    tagPages2();
+    S.job = { id: j.id, title: j.title, client: j.client, commercial: (_a2 = j.commercial) != null ? _a2 : null, address: j.address, csz: j.csz, date: ((_b2 = S.job) == null ? void 0 : _b2.date) || jobsFor };
     S.project = addr || j.title || "";
     S.coc = { name: j.title || j.client || "", addr, date: S.job.date, tech: j.techs || K.tech || "", sigName: j.techs || K.tech || "", ...S.coc || {} };
     if (!S.coc.name) S.coc.name = j.title || j.client || "";
@@ -2951,36 +3091,55 @@ ${c.tech || K.name}`;
     renderAll2();
     $("#jobs").hidden = true;
     showTab2("samples");
-    if (!jobHasWork()) hint2(`Job loaded: ${j.title || addr}.`);
+    if (!jobHasWork()) {
+      hint2(`Job loaded: ${j.title || addr} (${repName(rep)}).`);
+      offerReuse(true);
+    }
   }
-  const SJ_KEY = "erms-field-saved-jobs", JOB_FIELDS = ["project", "pages", "cur", "legend", "activeColor", "sitePhotos", "coc", "notes", "sync", "jobUid", "job", "lastImport", "dirtyAt"];
+  const SJ_KEY = "erms-field-saved-jobs", JOB_FIELDS = ["project", "pages", "cur", "legend", "activeColor", "sitePhotos", "coc", "notes", "sync", "jobUid", "job", "lastImport", "dirtyAt", "report"];
   const savedJobs = () => SJ;
   const jobKey = () => {
     var _a2;
-    return ((_a2 = S.job) == null ? void 0 : _a2.id) || S.jobUid;
+    return (((_a2 = S.job) == null ? void 0 : _a2.id) || S.jobUid) + (S.report ? "|" + S.report : "");
   };
-  async function jobFromErms(eventId) {
-    var _a2, _b2;
+  const VER_GAP = 10 * 60 * 1e3, VER_MAX = 5;
+  const stateSamples = (st) => ((st == null ? void 0 : st.pages) || []).reduce((n, p) => n + (p.samples || []).length, 0);
+  async function jobFromErms(eventId, report) {
     if (IN_CLAUDE || !auth || !isUuid(eventId)) return null;
     try {
-      const r = await sbFetch(`/rest/v1/field_jobs?select=device_job_id,notes,data,updated_at&event_id=eq.${eventId}&order=updated_at.desc&limit=1`);
-      const d = (_a2 = r == null ? void 0 : r[0]) == null ? void 0 : _a2.data;
-      if (!((_b2 = d == null ? void 0 : d.diagram) == null ? void 0 : _b2.pages)) return null;
-      return { pages: d.diagram.pages, legend: d.diagram.legend || [], cur: 0, notes: r[0].notes || "", sitePhotos: [], coc: d.diagram.coc || {}, jobUid: r[0].device_job_id, sync: { at: Date.parse(r[0].updated_at) || Date.now(), err: "" }, dirtyAt: 0 };
+      const rows = await sbFetch(`/rest/v1/field_jobs?select=device_job_id,notes,data,updated_at&event_id=eq.${eventId}&order=updated_at.desc&limit=20`) || [];
+      const ok = (x) => {
+        var _a2, _b2;
+        return (_b2 = (_a2 = x == null ? void 0 : x.data) == null ? void 0 : _a2.diagram) == null ? void 0 : _b2.pages;
+      }, r = rows.find((x) => ok(x) && x.data.report === report) || (report ? rows.find((x) => ok(x) && !x.data.report && x.data.diagram.pages.some((p) => (p.reports || []).includes(report))) : rows.find(ok));
+      const d = r == null ? void 0 : r.data;
+      if (!d) return null;
+      return { pages: d.diagram.pages, legend: d.diagram.legend || [], cur: 0, notes: r.notes || "", sitePhotos: [], coc: d.diagram.coc || {}, jobUid: r.device_job_id, report: d.report || report || "", sync: { at: Date.parse(r.updated_at) || Date.now(), err: "" }, dirtyAt: 0 };
     } catch (e) {
       return null;
     }
   }
   async function switchTo(key, fresh) {
+    var _a2;
     if (jobKey() === key) return;
     snapshot();
-    stashJob2();
-    const saved = savedJobs()[key];
+    stashJob2(true);
+    const [eid, rep] = String(key).split("|"), all = savedJobs();
+    let saved = all[key];
+    if (!saved && rep && all[eid] && !((_a2 = all[eid].state) == null ? void 0 : _a2.report)) {
+      saved = all[eid];
+      delete all[eid];
+      saved.state.report = rep;
+      saved.report = rep;
+      all[key] = saved;
+      writeJobs2(all);
+    }
     if (saved) {
       restoreJob2(saved.state);
-      hint2(`Reopened ${saved.title}.`);
+      if (rep) S.report = rep;
+      hint2(`Reopened ${saved.title}${S.report ? " (" + repName(S.report) + ")" : ""}.`);
     } else {
-      const fromErms = typeof key === "string" ? await jobFromErms(key) : null;
+      const fromErms = typeof key === "string" ? await jobFromErms(eid, rep) : null;
       blankJob2();
       if (fresh) fresh();
       if (fromErms) {
@@ -3162,7 +3321,7 @@ ${c.tech || K.name}`;
     return j;
   }
   async function sendToErms(quiet) {
-    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r;
+    var _a2, _b2, _c2, _d2, _e2, _f2, _g2, _h2, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r;
     if (IN_CLAUDE || !auth || (S.sync || {}).busy) return false;
     const hasWork = S.pages.some((p) => p.walls.length || p.samples.length) || (S.notes || "").trim();
     if (!hasWork) {
@@ -3228,9 +3387,9 @@ ${c.tech || K.name}`;
         company_id: companyId,
         device_job_id: S.jobUid,
         event_id: isUuid((_d2 = S.job) == null ? void 0 : _d2.id) ? S.job.id : null,
-        title: ((_e2 = S.job) == null ? void 0 : _e2.title) || ((_f = S.coc) == null ? void 0 : _f.name) || S.project || "Field job",
+        title: ((_e2 = S.job) == null ? void 0 : _e2.title) || ((_f2 = S.coc) == null ? void 0 : _f2.name) || S.project || "Field job",
         project_address: street,
-        job_date: ((_g = S.job) == null ? void 0 : _g.date) || ((_h = S.coc) == null ? void 0 : _h.date) || today(),
+        job_date: ((_g2 = S.job) == null ? void 0 : _g2.date) || ((_h2 = S.coc) == null ? void 0 : _h2.date) || today(),
         notes: S.notes || "",
         photo_count: photoItems2().length,
         data: {
@@ -3239,6 +3398,7 @@ ${c.tech || K.name}`;
           client: ((_j = S.job) == null ? void 0 : _j.client) || "",
           technician: ((_k = S.coc) == null ? void 0 : _k.tech) || "",
           grid_ft: S.gridFt,
+          report: S.report || null,
           samples,
           legend: S.legend.filter((l) => l.label).map((l) => ({ color: l.color, label: l.label })),
           app: "ERMS Field",
@@ -3341,16 +3501,112 @@ ${c.tech || K.name}`;
   if ((_e = S.sync) == null ? void 0 : _e.busy) {
     S.sync.busy = false;
   }
-  $("#newJob").onclick = () => {
+  $("#newJob").onclick = async () => {
+    const rep = await pickReport("Which report is the new job for?", "You can copy a diagram drawn for another report next.");
+    if (!rep) return;
     snapshot();
-    stashJob2();
+    stashJob2(true);
     blankJob2();
+    S.report = rep;
+    tagPages2();
     save();
     renderAll2();
     showTab2("samples");
     fit2();
-    hint2("New job started. The previous one is saved: reopen it from Jobs \u2192 On this iPad.");
+    hint2(`New ${repName(rep)} job started. The previous one is saved: reopen it from Jobs \u2192 On this iPad.`);
     $("#proj").focus();
+  };
+  let pickCb = null;
+  $("#pkList").onclick = (e) => {
+    const b = e.target.closest("[data-pk]");
+    if (b && pickCb) pickCb(+b.dataset.pk);
+  };
+  $("#pkC").onclick = () => pickCb && pickCb(null);
+  const pickReport = (title, note) => IN_CLAUDE ? Promise.resolve(S.report || "ASB_WRITER") : pickFrom2(title, note, REPORTS.map(([k, n]) => ({ label: n, value: k })));
+  const streetOf = (st) => {
+    var _a2;
+    return String(((_a2 = st == null ? void 0 : st.job) == null ? void 0 : _a2.address) || ((st == null ? void 0 : st.project) || "").split(",")[0] || "").trim();
+  };
+  const addrKey = (a) => String(a || "").toLowerCase().replace(/\b(street|st|avenue|ave|road|rd|drive|dr|boulevard|blvd|lane|ln|court|ct|place|pl|way|circle|cir)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
+  const drawnPages = (pages) => (pages || []).filter((p) => (p.walls || []).length || (p.rooms || []).length || (p.features || []).length);
+  async function reuseCandidates() {
+    var _a2, _b2;
+    const eid = (_a2 = S.job) == null ? void 0 : _a2.id, ak = addrKey(streetOf(S)), here = jobKey(), out = [];
+    if (!eid && !ak) return out;
+    const same = (st) => {
+      var _a3;
+      return eid && ((_a3 = st == null ? void 0 : st.job) == null ? void 0 : _a3.id) === eid || ak && addrKey(streetOf(st)) === ak;
+    };
+    for (const [k, j] of Object.entries(savedJobs())) {
+      const st = j.state;
+      if (k === here || !same(st) || (st.report || "") === (S.report || "") || !drawnPages(st.pages).length) continue;
+      out.push({ src: "iPad", at: j.at, report: st.report || "", pages: st.pages, title: j.title });
+    }
+    if (!IN_CLAUDE && auth && navigator.onLine) {
+      try {
+        const f = [eid && isUuid(eid) ? `event_id.eq.${eid}` : "", streetOf(S) ? `project_address.ilike.${encodeURIComponent(streetOf(S).replace(/[,()*]/g, " ").trim())}` : ""].filter(Boolean);
+        const rows = f.length ? await sbFetch(`/rest/v1/field_jobs?select=device_job_id,title,job_date,data,updated_at&or=(${f.join(",")})&order=updated_at.desc&limit=30`) : [];
+        for (const r of rows || []) {
+          const d = r.data || {}, pages = (_b2 = d.diagram) == null ? void 0 : _b2.pages;
+          if (r.device_job_id === S.jobUid || !drawnPages(pages).length || (d.report || "") === (S.report || "")) continue;
+          if (out.some((o) => o.src === "iPad" && JSON.stringify(drawnPages(o.pages).map((p) => p.walls)) === JSON.stringify(drawnPages(pages).map((p) => p.walls)))) continue;
+          out.push({ src: "ERMS", at: Date.parse(r.updated_at) || 0, report: d.report || "", pages, title: r.title, tech: d.technician || "" });
+        }
+      } catch (e) {
+      }
+    }
+    return out.sort((a, b) => b.at - a.at);
+  }
+  async function offerReuse(auto) {
+    if (IN_CLAUDE) return;
+    if (jobHasWork() && auto) return;
+    const c = await reuseCandidates();
+    if (!c.length) {
+      if (!auto) hint2(S.job || streetOf(S) ? "No other report's diagram for this address yet, on this iPad or in ERMS." : "Pick a job or type the project address first.");
+      return;
+    }
+    const fmt = (x) => new Date(x).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const items = c.map((x, i2) => ({
+      value: i2,
+      pri: i2 === 0,
+      label: `${x.report ? repName(x.report) : "Diagram"} \xB7 ${drawnPages(x.pages).length} floor${drawnPages(x.pages).length === 1 ? "" : "s"}`,
+      sub: `${x.src === "iPad" ? "On this iPad" : "From ERMS" + (x.tech ? " (" + x.tech + ")" : "")} \xB7 ${fmt(x.at)}`
+    }));
+    items.push({ value: -1, label: "No thanks, start with a blank diagram" });
+    const i = await pickFrom2("Use a diagram you already drew?", `Copies the walls, rooms, floors and symbols into this ${repName(S.report)} job. The other report's samples, photos and shading are left out.`, items);
+    if (i == null || i < 0) return;
+    if (jobHasWork() && await pickFrom2("Replace this job's diagram?", "The diagram you have now is kept as an older version of this job.", [{ value: 1, pri: true, label: "Replace it" }, { value: 0, label: "Keep what I have" }]) !== 1) return;
+    if (jobHasWork()) stashJob2(true);
+    snapshot();
+    copyDiagram2(c[i].pages);
+    stashJob2(true);
+    save();
+    renderAll2();
+    fit2();
+    hint2("Diagram copied. Add this report's samples.");
+  }
+  $("#reuseBtn").onclick = () => offerReuse(false);
+  $("#verBtn").onclick = async () => {
+    const j = savedJobs()[jobKey()], v = (j == null ? void 0 : j.versions) || [];
+    if (!v.length) {
+      hint2("No older versions yet. One is kept every 10 minutes while you work, and each time you leave the job.");
+      return;
+    }
+    const i = await pickFrom2("Older versions of this job", "Restoring keeps what you have now as a version too.", v.map((x, k) => ({
+      value: k,
+      label: new Date(x.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
+      sub: `${x.samples} sample${x.samples === 1 ? "" : "s"} \xB7 ${x.pages} page${x.pages === 1 ? "" : "s"}`
+    })));
+    if (i == null) return;
+    const ver = v[i];
+    snapshot();
+    stashJob2(true);
+    restoreJob2(ver.state);
+    stashJob2(true);
+    save();
+    renderAll2();
+    fit2();
+    hint2("Older version restored. What you had before is kept as a version.");
   };
   if (!IN_CLAUDE && !S.sampleCleared) {
     S.sampleCleared = true;
@@ -3385,6 +3641,27 @@ ${c.tech || K.name}`;
   renderAll2();
   setTool2("wall");
   gate2();
+  if (!IN_CLAUDE && (jobHasWork() || (S.notes || "").trim() || S.job || (S.project || "").trim() || (S.sitePhotos || []).length)) {
+    const n = allSamples().length, pg = S.pages.length, when = ((_f = S.job) == null ? void 0 : _f.date) || ((_g = S.coc) == null ? void 0 : _g.date) || "";
+    $("#rsWhat").textContent = [
+      ((_h = S.job) == null ? void 0 : _h.title) || S.project || "Untitled job",
+      when && (/* @__PURE__ */ new Date(when + "T12:00")).toLocaleDateString(),
+      `${n} sample${n === 1 ? "" : "s"}`,
+      `${pg} page${pg === 1 ? "" : "s"}`
+    ].filter(Boolean).join(" \xB7 ");
+    $("#resume").hidden = false;
+    $("#rsGo").onclick = () => {
+      $("#resume").hidden = true;
+    };
+    $("#rsNew").onclick = () => {
+      $("#resume").hidden = true;
+      $("#newJob").click();
+    };
+    $("#rsJobs").onclick = () => {
+      $("#resume").hidden = true;
+      $("#jobsBtn").click();
+    };
+  }
   if ("ResizeObserver" in window) new ResizeObserver(render2).observe(svg);
   else window.addEventListener("resize", render2);
   requestAnimationFrame(fit2);
