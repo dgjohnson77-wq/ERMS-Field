@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>ERMS Field diagram</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -28,7 +28,7 @@ button{cursor:pointer}
 <body>
 <style>
 #app{display:grid;grid-template-rows:auto 1fr;height:100dvh}
-header{display:flex;gap:8px;align-items:center;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:var(--bar);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header{display:flex;gap:8px;align-items:center;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));padding-top:max(8px,env(safe-area-inset-top));background:var(--bar);border-bottom:1px solid var(--line);flex-wrap:wrap}
 header h1{font-size:17px;margin:0 6px 0 2px;white-space:nowrap}
 header h1 b{color:var(--acc)}
 .inp{height:40px;border:1px solid var(--line);border-radius:10px;background:transparent;padding:0 10px;font-size:16px}
@@ -37,6 +37,7 @@ header h1 b{color:var(--acc)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 .btn:disabled{opacity:.4}
 .btn:focus-visible,.tool:focus-visible,.inp:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+#sheet,#photoAsk,#dlg,#jobs,#gate,#ready{padding-top:max(16px,env(safe-area-inset-top))!important}
 main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
 </style>
 <div id="app">
@@ -200,7 +201,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <div id="repList" class="replist"></div>
     <p class="note">This page's diagram, its samples and their photos only show up in the reports ticked here.</p>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 12 (Dec 19, 2026)</p>
+    <p class="note">ERMS Field version 13 (Dec 20, 2026)</p>
   </div>
 </aside>
 </main>
@@ -310,7 +311,7 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
   <div class="acts"><button class="btn" id="rdC">Close</button><span style="display:flex;gap:8px"><button class="btn" id="rdDl">Download</button><button class="btn pri" id="rdGo">Share</button></span></div></div></div>
 <div id="dlg" hidden><div class="card"><h2 id="dlgT"></h2><input id="dlgI" class="inp"><p class="note" id="dlgN"></p><div class="acts"><button class="btn" id="dlgC">Cancel</button><button class="btn pri" id="dlgOk">OK</button></div></div></div>
 
-<div id="oldIos" style="position:fixed;top:0;right:0;bottom:0;left:0;z-index:99;background:#fff;color:#111;font:17px -apple-system,system-ui,sans-serif;padding:40px 24px;text-align:center">
+<div id="oldIos" style="position:fixed;top:0;right:0;bottom:0;left:0;z-index:99;background:#fff;color:#111;font:17px -apple-system,system-ui,sans-serif;padding:max(40px,env(safe-area-inset-top)) 24px 40px;text-align:center">
   <h2 style="margin:0 0 12px">ERMS Field can't run on this iPad's software</h2>
   <p>Update the iPad: Settings &gt; General &gt; Software Update (iPadOS 13 or newer), then open ERMS Field again.<br>Updating Chrome won't help: on an iPad every browser uses the iPad's own Safari engine.</p></div>
 <script>
@@ -404,7 +405,7 @@ const idbGet = async (k) => { const d = await SDB(); return new Promise((ok) => 
 function storeOk(ok) { storeBad = !ok; let b = document.getElementById("storeWarn");
   if (ok) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement("div"); b.id = "storeWarn"; b.setAttribute("role", "alert");
-    b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:9999;background:#b42318;color:#fff;padding:10px 14px;font:600 15px system-ui;text-align:center";
+    b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:9999;background:#b42318;color:#fff;padding:max(10px,env(safe-area-inset-top)) 14px 10px;font:600 15px system-ui;text-align:center";
     document.body.appendChild(b); }
   b.textContent = "This iPad could not save your work. Don't close ERMS Field: tap Send to ERMS now (or export the diagram PDF) so nothing is lost."; }
 function persistNow() { const txt = JSON.stringify(S); let lsOk = true;
