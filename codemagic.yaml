@@ -43,9 +43,14 @@ workflows:
       - name: Build number
         script: cd ios/App && agvtool new-version -all $((BUILD_NUMBER + 100))
       - name: Build the app
-        script: xcode-project build-ipa --workspace ios/App/App.xcworkspace --scheme App
+        script: |
+          xcode-project build-ipa --workspace ios/App/App.xcworkspace --scheme App && exit 0
+          echo "================ Xcode errors ================"
+          grep -h -E "error:|\*\* ARCHIVE FAILED|The following build commands failed" -A 3 /tmp/xcodebuild_logs/*.log | head -80
+          exit 1
     artifacts:
       - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:
         auth: integration
