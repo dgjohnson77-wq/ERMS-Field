@@ -25,6 +25,10 @@ workflows:
       - name: Create the iOS project
         script: |
           [ -d ios ] || npx cap add ios
+          # Newer Xcode needs iOS 15.0 or later (the template says 14.0)
+          sed -i '' -E "s/platform :ios, '[0-9.]+'/platform :ios, '15.0'/" ios/App/Podfile
+          sed -i '' -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g" ios/App/App.xcodeproj/project.pbxproj
+          grep -n "platform :ios" ios/App/Podfile
           npx capacitor-assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
           npx cap sync ios
       - name: Permissions and settings (Info.plist)
