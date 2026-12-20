@@ -48,6 +48,26 @@ workflows:
           set_key LSSupportsOpeningDocumentsInPlace bool true
           set_key ITSAppUsesNonExemptEncryption bool false
           set_key UIRequiresFullScreen bool true
+          # iPadOS 27: apps built with the current Xcode must open through a window scene, or they close at launch
+          PB=/usr/libexec/PlistBuddy; SC=":UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0"
+          $PB -c "Delete :UIApplicationSceneManifest" "$PL" 2>/dev/null || true
+          $PB -c "Add :UIApplicationSceneManifest dict" "$PL"
+          $PB -c "Add :UIApplicationSceneManifest:UIApplicationSupportsMultipleScenes bool false" "$PL"
+          $PB -c "Add :UIApplicationSceneManifest:UISceneConfigurations dict" "$PL"
+          $PB -c "Add :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication array" "$PL"
+          $PB -c "Add $SC dict" "$PL"
+          $PB -c "Add $SC:UISceneConfigurationName string Default Configuration" "$PL"
+          $PB -c "Add $SC:UISceneDelegateClassName string \$(PRODUCT_MODULE_NAME).SceneDelegate" "$PL"
+          $PB -c "Add $SC:UISceneStoryboardFile string Main" "$PL"
+          grep -q "class SceneDelegate" ios/App/App/AppDelegate.swift || cat >> ios/App/App/AppDelegate.swift <<'SWIFT'
+
+          // Opens the app's window (iPadOS 27 requires a window scene)
+          class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+              var window: UIWindow?
+          }
+          SWIFT
+          $PB -c "Print :UIApplicationSceneManifest" "$PL"
+          tail -6 ios/App/App/AppDelegate.swift
       - name: Code signing
         script: xcode-project use-profiles
       - name: Build number
