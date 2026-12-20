@@ -30,7 +30,13 @@ workflows:
           sed -i '' -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g" ios/App/App.xcodeproj/project.pbxproj
           grep -n "platform :ios" ios/App/Podfile
           npx capacitor-assets generate --ios --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff'
+          # Make every library (pod) use iOS 15.0 too
+          perl -0pi -e "s/assertDeploymentTarget\(installer\)/assertDeploymentTarget(installer)\n  installer.pods_project.targets.each do |t|\n    t.build_configurations.each { |c| c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0' }\n  end/" ios/App/Podfile
+          grep -q "IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'" ios/App/Podfile || printf "\npost_install do |installer|\n  installer.pods_project.targets.each do |t|\n    t.build_configurations.each { |c| c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0' }\n  end\nend\n" >> ios/App/Podfile
+          cat ios/App/Podfile
           npx cap sync ios
+          sed -i '' -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g" ios/App/Pods/Pods.xcodeproj/project.pbxproj
+          grep -c "IPHONEOS_DEPLOYMENT_TARGET = 15.0" ios/App/Pods/Pods.xcodeproj/project.pbxproj
       - name: Permissions and settings (Info.plist)
         script: |
           PL=ios/App/App/Info.plist
