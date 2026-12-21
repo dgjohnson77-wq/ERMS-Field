@@ -38,7 +38,7 @@ header h1 b{color:var(--acc)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 .btn:disabled{opacity:.4}
 .btn:focus-visible,.tool:focus-visible,.inp:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
-#sheet,#photoAsk,#dlg,#resume,#pick,#jobs,#gate,#ready{padding-top:max(16px,env(safe-area-inset-top))!important}
+#sheet,#photoAsk,#dlg,#resume,#pick,#manJob,#jobs,#gate,#ready{padding-top:max(16px,env(safe-area-inset-top))!important}
 main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
 </style>
 <div id="app">
@@ -205,7 +205,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <div id="repList" class="replist"></div>
     <p class="note">This page's diagram, its samples and their photos only show up in the reports ticked here.</p>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 14 (Dec 20, 2026)</p>
+    <p class="note">ERMS Field version 15 (Dec 21, 2026)</p>
   </div>
 </aside>
 </main>
@@ -244,6 +244,9 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 #resume[hidden]{display:none}
 #resume .card{border-radius:18px;max-width:440px}
 #resume .btn{margin-top:8px}
+#manJob{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:35;padding:16px}
+#manJob[hidden]{display:none}
+#manJob .card{border-radius:18px;max-width:460px;width:100%;display:grid;gap:10px}
 #pick{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:36;padding:16px}
 #pick[hidden]{display:none}
 #pick .card{border-radius:18px;max-width:480px;max-height:86dvh;overflow-y:auto}
@@ -254,6 +257,7 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 </style>
 <div id="sheet" hidden>
   <div class="card" role="dialog" aria-label="Sample details">
+    <button class="btn" id="sSame" type="button" style="float:right">Same as last</button>
     <h2>Sample <span class="n" id="sNumShow"></span></h2>
     <div class="g2">
       <label class="fld"><span>Sample number</span><input id="sNum" class="inp"></label>
@@ -302,7 +306,8 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 .job.on{border-color:var(--acc);background:var(--acc2)}
 </style>
 <div id="jobs" hidden><div class="card" role="dialog" aria-label="Jobs from ERMS">
-  <h2 style="margin:0">Jobs from ERMS</h2>
+  <h2 style="margin:0" id="jTitle">Jobs from ERMS</h2>
+  <button class="btn full" id="jManual" type="button">New job that isn't on the schedule</button>
   <div class="row"><button class="btn" id="jPrev" aria-label="Previous day">‹</button><input id="jDate" class="inp" type="date" style="flex:1"><button class="btn" id="jNext" aria-label="Next day">›</button><button class="btn" id="jToday">Today</button></div>
   <div style="overflow-y:auto;display:grid;gap:8px;align-content:start;min-height:120px"><div id="jobList" style="overflow:visible"></div><div id="jSaved"></div></div>
   <div class="acts"><span class="note" id="jNote" style="align-self:center"></span><button class="btn" id="jClose">Close</button></div>
@@ -324,7 +329,12 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
   <h2 id="rdT" style="margin-top:0">PDF ready</h2><p class="note" id="rdN"></p>
   <div class="acts"><button class="btn" id="rdC">Close</button><span style="display:flex;gap:8px"><button class="btn" id="rdDl">Download</button><button class="btn pri" id="rdGo">Share</button></span></div></div></div>
 <div id="pick" hidden><div class="card"><h2 id="pkT"></h2><p class="note" id="pkN"></p><div id="pkList" class="picklist"></div><button class="btn full" id="pkC" type="button">Cancel</button></div></div>
-<div id="resume" hidden><div class="card"><h2>Pick up where you left off?</h2><p class="note" id="rsWhat"></p><button class="btn pri full" id="rsGo" type="button">Resume this job</button><button class="btn full" id="rsNew" type="button">Start a new job</button><button class="btn full" id="rsJobs" type="button">Open the job list</button><p class="note">Starting new keeps this one: reopen it any time from Jobs → On this iPad.</p></div></div>
+<div id="manJob" hidden><div class="card"><h2>New job</h2>
+  <label class="fld"><span>Client</span><input id="mjClient" class="inp" placeholder="e.g. Amber Tyson or 5M Contracting" autocomplete="off"></label>
+  <label class="fld"><span>Project address</span><input id="mjAddr" class="inp" placeholder="Street address" autocomplete="off"></label>
+  <label class="fld"><span>City, state ZIP</span><input id="mjCsz" class="inp" placeholder="e.g. Long Beach, CA 90803" autocomplete="off"></label>
+  <div class="acts"><button class="btn" id="mjCancel" type="button">Cancel</button><button class="btn pri" id="mjGo" type="button">Next: pick the report</button></div></div></div>
+<div id="resume" hidden><div class="card"><h2>Pick up where you left off?</h2><p class="note" id="rsWhat"></p><button class="btn pri full" id="rsGo" type="button">Resume this job</button><button class="btn full" id="rsNew" type="button">Start a new job</button><p class="note">Starting new keeps this one: reopen it any time from Jobs → On this iPad.</p></div></div>
 <div id="dlg" hidden><div class="card"><h2 id="dlgT"></h2><input id="dlgI" class="inp"><p class="note" id="dlgN"></p><div class="acts"><button class="btn" id="dlgC">Cancel</button><button class="btn pri" id="dlgOk">OK</button></div></div></div>
 
 <div id="oldIos" style="position:fixed;top:0;right:0;bottom:0;left:0;z-index:99;background:#fff;color:#111;font:17px -apple-system,system-ui,sans-serif;padding:max(40px,env(safe-area-inset-top)) 24px 40px;text-align:center">
@@ -801,6 +811,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
   }, openSheet2 = function(s) {
     cur = s;
     $("#sheet").hidden = false;
+    setTimeout(sameBtn2, 0);
     $("#sNumShow").textContent = s.num;
     $("#sNum").value = s.num;
     $("#sType").value = s.type;
@@ -844,11 +855,27 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       s.stop = $("#aStop").value;
       s.flow = $("#aFlow").value.trim();
     }
+    if (s.type || s.material) S.lastSampleInfo = {
+      type: s.type,
+      material: s.material || "",
+      color: s.color || "",
+      condition: s.condition || "",
+      friability: s.friability || "",
+      qty: s.qty || "",
+      unit: s.unit || "",
+      flow: s.flow || "",
+      xrfResult: s.xrfResult || "",
+      from: s.num
+    };
     cur = null;
     $("#sheet").hidden = true;
     save();
     render2();
     renderSamples2();
+  }, sameBtn2 = function() {
+    const L = S.lastSampleInfo;
+    $("#sSame").hidden = !(L && cur && L.from !== cur.num);
+    if (L) $("#sSame").textContent = `Same as #${L.from}`;
   }, ask2 = function(title, val, note, cb) {
     $("#dlgT").textContent = title;
     $("#dlgI").value = val;
@@ -1067,7 +1094,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     $("#cDate").value = c.date;
     $("#cLabNo").value = c.labNo || "";
     $("#cInstr").value = c.instr;
-    $("#cSigName").value = (_f2 = (_e2 = c.sigName) != null ? _e2 : c.tech) != null ? _f2 : "";
+    $("#cSigName").value = (_f2 = (_e2 = signerOf(c)) != null ? _e2 : c.tech) != null ? _f2 : "";
     $("#cLab").value = K.lab;
     $("#cLabEm").value = K.labEmail;
     for (const [id, k] of [["kName", "name"], ["kAddr", "addr"], ["kPhone", "phone"], ["kEmail", "email"], ["kTitle", "title"], ["kInstr", "instr"], ["kTats", "tats"], ["kAns", "ans"], ["kTerms", "terms"]]) $("#" + id).value = K[k];
@@ -1215,6 +1242,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       notes: "",
       sync: null,
       report: "",
+      lastSampleInfo: null,
       jobUid: "fj_" + uid() + uid()
     });
     S.activeColor = S.legend[0].id;
@@ -1238,6 +1266,11 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     if (!auth) {
       $("#gEmail").value = localStorage.getItem("erms-field-lastemail") || "";
     }
+  }, startFlow2 = function() {
+    $("#jTitle").textContent = "Start a job: pick the client and project";
+    $("#jobs").hidden = false;
+    renderSavedJobs2();
+    loadJobs(jobsFor || today());
   }, renderNotes2 = function() {
     if (document.activeElement !== $("#jobNotes")) $("#jobNotes").value = S.notes || "";
     syncLine2();
@@ -1315,7 +1348,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     S.legend = [{ id: uid(), color: COLORS[0], label: "" }];
     S.activeColor = S.legend[0].id;
   };
-  var featSVG = featSVG2, wallSnap = wallSnap2, safeName = safeName2, isCompany = isCompany2, clientFolder = clientFolder2, storeOk = storeOk2, persistNow = persistNow2, writeJobs = writeJobs2, setTool = setTool2, hint = hint2, toW = toW2, ends = ends2, snapPt = snapPt2, angleSnap = angleSnap2, qpt = qpt2, wallDist = wallDist2, hitTest = hitTest2, nearestRoom = nearestRoom2, fmtNum = fmtNum2, nextXrf = nextXrf2, nextNum = nextNum2, wallPath = wallPath2, sceneSVG = sceneSVG2, render = render2, renderAll = renderAll2, endPtr = endPtr2, setToolSilently = setToolSilently2, renameRoom = renameRoom2, zoomBy = zoomBy2, bounds = bounds2, fit = fit2, paintAt = paintAt2, syncType = syncType2, airVol = airVol2, xrfChips = xrfChips2, openSheet = openSheet2, mats = mats2, closeSheet = closeSheet2, ask = ask2, syncSelBar = syncSelBar2, parseXrfPages = parseXrfPages2, parseXrfCsv = parseXrfCsv2, applyXrf = applyXrf2, showTab = showTab2, renderSamples = renderSamples2, usedSymbols = usedSymbols2, symbolSVG = symbolSVG2, renderLegend = renderLegend2, renderPages = renderPages2, renderReports = renderReports2, renderSetup = renderSetup2, renderBg = renderBg2, photoItems = photoItems2, fileFor = fileFor2, C = C2, analyses = analyses2, renderCoc = renderCoc2, drawSig = drawSig2, deliver = deliver2, showAcct = showAcct2, signInForm = signInForm2, parseRows = parseRows2, jobMsg = jobMsg2, renderJobs = renderJobs2, stashJob = stashJob2, blankJob = blankJob2, restoreJob = restoreJob2, renderSavedJobs = renderSavedJobs2, gate = gate2, renderNotes = renderNotes2, syncLine = syncLine2, countsOf = countsOf2, loadErmsCopy = loadErmsCopy2, tagPages = tagPages2, pickFrom = pickFrom2, copyDiagram = copyDiagram2;
+  var featSVG = featSVG2, wallSnap = wallSnap2, safeName = safeName2, isCompany = isCompany2, clientFolder = clientFolder2, storeOk = storeOk2, persistNow = persistNow2, writeJobs = writeJobs2, setTool = setTool2, hint = hint2, toW = toW2, ends = ends2, snapPt = snapPt2, angleSnap = angleSnap2, qpt = qpt2, wallDist = wallDist2, hitTest = hitTest2, nearestRoom = nearestRoom2, fmtNum = fmtNum2, nextXrf = nextXrf2, nextNum = nextNum2, wallPath = wallPath2, sceneSVG = sceneSVG2, render = render2, renderAll = renderAll2, endPtr = endPtr2, setToolSilently = setToolSilently2, renameRoom = renameRoom2, zoomBy = zoomBy2, bounds = bounds2, fit = fit2, paintAt = paintAt2, syncType = syncType2, airVol = airVol2, xrfChips = xrfChips2, openSheet = openSheet2, mats = mats2, closeSheet = closeSheet2, sameBtn = sameBtn2, ask = ask2, syncSelBar = syncSelBar2, parseXrfPages = parseXrfPages2, parseXrfCsv = parseXrfCsv2, applyXrf = applyXrf2, showTab = showTab2, renderSamples = renderSamples2, usedSymbols = usedSymbols2, symbolSVG = symbolSVG2, renderLegend = renderLegend2, renderPages = renderPages2, renderReports = renderReports2, renderSetup = renderSetup2, renderBg = renderBg2, photoItems = photoItems2, fileFor = fileFor2, C = C2, analyses = analyses2, renderCoc = renderCoc2, drawSig = drawSig2, deliver = deliver2, showAcct = showAcct2, signInForm = signInForm2, parseRows = parseRows2, jobMsg = jobMsg2, renderJobs = renderJobs2, stashJob = stashJob2, blankJob = blankJob2, restoreJob = restoreJob2, renderSavedJobs = renderSavedJobs2, gate = gate2, startFlow = startFlow2, renderNotes = renderNotes2, syncLine = syncLine2, countsOf = countsOf2, loadErmsCopy = loadErmsCopy2, tagPages = tagPages2, pickFrom = pickFrom2, copyDiagram = copyDiagram2;
   if (!("PointerEvent" in window)) throw new Error("This iPad's Safari is too old for ERMS Field (needs iPadOS 13 or newer).");
   (_a = document.getElementById("oldIos")) == null ? void 0 : _a.remove();
   const $ = (s) => document.querySelector(s);
@@ -1815,6 +1848,31 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     mats2();
   };
   $("#sDone").onclick = closeSheet2;
+  $("#sSame").onclick = () => {
+    const L = S.lastSampleInfo;
+    if (!L || !cur) return;
+    $("#sType").value = L.type;
+    cur.type = L.type;
+    syncType2();
+    cur.material = L.type === XRF ? "" : L.material;
+    $("#matQ").value = "";
+    mats2();
+    $("#sColor").value = L.color;
+    $("#sCond").value = L.condition;
+    $("#sFri").value = L.friability;
+    $("#sQty").value = L.qty;
+    if (L.unit) $("#sUnit").value = L.unit;
+    if (/^Air/.test(L.type)) {
+      $("#aFlow").value = L.flow;
+      airVol2();
+    }
+    if (L.type === XRF && L.xrfResult) {
+      cur.xrfResult = L.xrfResult;
+      xrfChips2();
+    }
+    hint2(`Details copied from sample #${L.from}. Add the location.`);
+    $("#sLoc").focus();
+  };
   $("#sheet").onclick = (e) => {
     if (e.target.id === "sheet") closeSheet2();
   };
@@ -2505,6 +2563,11 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     } catch (e) {
     }
   };
+  const signerOf = (c) => {
+    var _a2;
+    const n = (((_a2 = c.sigName) != null ? _a2 : c.tech) || "").trim();
+    return n.includes(",") && n === (c.tech || "").trim() ? myName() || n.split(",")[0].trim() : n;
+  };
   const list = (t) => String(t || "").split(",").map((x) => x.trim()).filter(Boolean);
   const AUTO_AN = {
     "Asbestos bulk (PLM)": "PLM",
@@ -2616,7 +2679,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     drawSig2();
   };
   async function buildCoc() {
-    var _a2, _b2, _c2, _d2, _e2;
+    var _a2, _b2, _c2, _d2;
     await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
     const c = C2(), doc = new window.jspdf.jsPDF({ unit: "pt", format: "letter" }), W = 612, H = 792, M = 32, R = W - M;
     let y = M;
@@ -2765,12 +2828,19 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
         doc.text("Date / time", x0 + half - 92, yy + 45);
       }
       if (img) doc.addImage(img, "PNG", M + 4, yy + 12, 80, 24);
+      if (name) {
+        const room = half - 196;
+        let fs = 9;
+        doc.setFontSize(fs);
+        while (fs > 6.5 && doc.getTextWidth && doc.getTextWidth(name) > room) doc.setFontSize(fs -= 0.5);
+        const ln = doc.splitTextToSize(name, room).slice(0, 2);
+        ln.forEach((t, i) => doc.text(t, M + 90, yy + 33 - (ln.length - 1 - i) * (fs + 1)));
+      }
       doc.setFontSize(9);
-      if (name) doc.text(name, M + 90, yy + 33);
       if (when) doc.text(when, M + half - 90, yy + 33);
     };
     y += 4;
-    sigRow(y, "Relinquished By:", ((_e2 = c.sigName) != null ? _e2 : c.tech) || "", c.sig ? c.sigAt : "", c.sig || null);
+    sigRow(y, "Relinquished By:", signerOf(c), c.sig ? c.sigAt : "", c.sig || null);
     y += 52;
     sigRow(y, "Relinquished By:", "", "", null);
     y += 54;
@@ -2934,6 +3004,10 @@ ${c.tech || K.name}`;
   }
   const JKEY = "erms-field-jobs";
   let members = null;
+  const myName = () => {
+    var _a2;
+    return ((_a2 = (members || []).find((m) => m.user_id === (auth == null ? void 0 : auth.uid))) == null ? void 0 : _a2.display_name) || (K.tech || "").split(",")[0].trim();
+  };
   const jobCache = () => {
     try {
       return JSON.parse(localStorage.getItem(JKEY) || "{}");
@@ -3084,7 +3158,7 @@ ${c.tech || K.name}`;
     tagPages2();
     S.job = { id: j.id, title: j.title, client: j.client, commercial: (_a2 = j.commercial) != null ? _a2 : null, address: j.address, csz: j.csz, date: ((_b2 = S.job) == null ? void 0 : _b2.date) || jobsFor };
     S.project = addr || j.title || "";
-    S.coc = { name: j.title || j.client || "", addr, date: S.job.date, tech: j.techs || K.tech || "", sigName: j.techs || K.tech || "", ...S.coc || {} };
+    S.coc = { name: j.title || j.client || "", addr, date: S.job.date, tech: j.techs || K.tech || "", sigName: myName() || (j.techs || "").split(",")[0].trim() || K.tech || "", ...S.coc || {} };
     if (!S.coc.name) S.coc.name = j.title || j.client || "";
     if (!S.coc.addr) S.coc.addr = addr;
     save();
@@ -3200,7 +3274,7 @@ ${c.tech || K.name}`;
       members = null;
       companyId = null;
       gate2();
-      if (!S.job && !jobHasWork()) $("#jobsBtn").click();
+      if (!S.job && !jobHasWork()) startFlow2();
     } catch (x) {
       $("#gateMsg").textContent = x.code === "bad_login" ? "That email or password didn't work. Use the same login as ERMS on your computer." : x instanceof TypeError ? "No connection. Signing in needs signal the first time." : "Couldn't sign in: " + (x.message || x.code);
     }
@@ -3209,9 +3283,44 @@ ${c.tech || K.name}`;
   if (!IN_CLAUDE && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("sw.js").catch(() => {
   });
   $("#jobsBtn").onclick = () => {
+    $("#jTitle").textContent = "Jobs from ERMS";
     $("#jobs").hidden = false;
     renderSavedJobs2();
     loadJobs(jobsFor || today());
+  };
+  $("#jManual").onclick = () => {
+    $("#jobs").hidden = true;
+    for (const k of ["mjClient", "mjAddr", "mjCsz"]) $("#" + k).value = "";
+    $("#manJob").hidden = false;
+    setTimeout(() => $("#mjClient").focus(), 50);
+  };
+  $("#mjCancel").onclick = () => {
+    $("#manJob").hidden = true;
+  };
+  $("#mjGo").onclick = async () => {
+    const client = $("#mjClient").value.trim(), addr = $("#mjAddr").value.trim(), csz = $("#mjCsz").value.trim();
+    if (!addr) {
+      hint2("Type the project address.");
+      $("#mjAddr").focus();
+      return;
+    }
+    $("#manJob").hidden = true;
+    const rep = await pickReport("Which report is this for?", [client, addr].filter(Boolean).join(" \xB7 "));
+    if (!rep) return;
+    snapshot();
+    stashJob2(true);
+    blankJob2();
+    S.report = rep;
+    S.job = { id: "m_" + uid() + uid(), title: [client, addr].filter(Boolean).join(" - "), client, commercial: null, address: addr, csz, date: today(), manual: true };
+    S.project = [addr, csz].filter(Boolean).join(", ");
+    S.coc = { name: S.job.title, addr: S.project, date: S.job.date, tech: myName(), sigName: myName() };
+    tagPages2();
+    save();
+    renderAll2();
+    showTab2("samples");
+    fit2();
+    hint2(`New ${repName(rep)} job for ${addr}.`);
+    offerReuse(true);
   };
   $("#jSaved").onclick = (e) => {
     var _a2, _b2;
@@ -3456,10 +3565,11 @@ ${c.tech || K.name}`;
   const localCounts = () => countsOf2(S.pages);
   async function ermsHasMore() {
     var _a2, _b2;
-    const rows = await sbFetch(`/rest/v1/field_jobs?select=device_job_id,updated_at,notes,diagram:data->diagram,samples:data->samples&event_id=eq.${S.job.id}&order=updated_at.desc`);
+    const rows = await sbFetch(`/rest/v1/field_jobs?select=device_job_id,updated_at,notes,diagram:data->diagram,samples:data->samples,report:data->report&event_id=eq.${S.job.id}&order=updated_at.desc`);
     const L = localCounts(), mine = Date.parse(((_a2 = S.sync) == null ? void 0 : _a2.srvAt) || "") || 0;
     let best = null;
     for (const r of rows || []) {
+      if (S.report && r.report && r.report !== S.report) continue;
       const c = countsOf2((_b2 = r.diagram) == null ? void 0 : _b2.pages, r.samples);
       if (mine && Date.parse(r.updated_at) <= mine) continue;
       if (c.pages > L.pages || c.walls > L.walls || c.samples > L.samples) {
@@ -3501,21 +3611,7 @@ ${c.tech || K.name}`;
   if ((_e = S.sync) == null ? void 0 : _e.busy) {
     S.sync.busy = false;
   }
-  $("#newJob").onclick = async () => {
-    const rep = await pickReport("Which report is the new job for?", "You can copy a diagram drawn for another report next.");
-    if (!rep) return;
-    snapshot();
-    stashJob2(true);
-    blankJob2();
-    S.report = rep;
-    tagPages2();
-    save();
-    renderAll2();
-    showTab2("samples");
-    fit2();
-    hint2(`New ${repName(rep)} job started. The previous one is saved: reopen it from Jobs \u2192 On this iPad.`);
-    $("#proj").focus();
-  };
+  $("#newJob").onclick = () => startFlow2();
   let pickCb = null;
   $("#pkList").onclick = (e) => {
     const b = e.target.closest("[data-pk]");
@@ -3655,13 +3751,9 @@ ${c.tech || K.name}`;
     };
     $("#rsNew").onclick = () => {
       $("#resume").hidden = true;
-      $("#newJob").click();
+      startFlow2();
     };
-    $("#rsJobs").onclick = () => {
-      $("#resume").hidden = true;
-      $("#jobsBtn").click();
-    };
-  }
+  } else if (!IN_CLAUDE && auth) setTimeout(() => startFlow2(), 300);
   if ("ResizeObserver" in window) new ResizeObserver(render2).observe(svg);
   else window.addEventListener("resize", render2);
   requestAnimationFrame(fit2);
