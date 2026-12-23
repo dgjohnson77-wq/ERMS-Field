@@ -70,8 +70,15 @@ workflows:
           tail -6 ios/App/App/AppDelegate.swift
       - name: Code signing
         script: xcode-project use-profiles
-      - name: Build number
-        script: cd ios/App && agvtool new-version -all $((BUILD_NUMBER + 100))
+      - name: Version and build number
+        script: |
+          # App Store version comes from package.json ("version"). Raise it for every App Store update:
+          # Apple closes a version once it's released, so a new build under an old version is refused.
+          VER=$(node -p "require('./package.json').version")
+          sed -i '' "s/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = $VER;/g" ios/App/App.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VER" ios/App/App/Info.plist
+          cd ios/App && agvtool new-version -all $((BUILD_NUMBER + 100))
+          echo "Version $VER, build $((BUILD_NUMBER + 100))"
       - name: Build the app
         script: |
           xcode-project build-ipa --workspace ios/App/App.xcworkspace --scheme App && exit 0
