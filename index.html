@@ -70,8 +70,11 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
 #cv{width:100%;height:100%;display:block;touch-action:none}
 #hint{position:absolute;left:12px;bottom:12px;right:12px;pointer-events:none;display:flex;justify-content:center}
 #hint span{background:rgba(20,32,26,.86);color:#fff;font-size:14px;padding:7px 12px;border-radius:999px;max-width:100%}
-#featBar,#selBar{position:absolute;left:10px;top:10px;right:64px;display:flex;flex-wrap:wrap;gap:6px}
-#featBar button,#selBar .btn{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #cfd8d2;background:#fff;color:#14201a;font-size:14px}
+#featBar,#selBar,#grpBar,#eraseBar{position:absolute;left:10px;top:10px;right:64px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#selBar,#grpBar,#eraseBar{top:auto;bottom:max(64px,calc(env(safe-area-inset-bottom) + 56px))}
+#selBar[hidden],#grpBar[hidden],#eraseBar[hidden]{display:none}
+#eraseBar{background:#fff;border:1px solid #cfd8d2;border-radius:10px;padding:6px 12px;right:auto}
+#featBar button,#selBar .btn,#grpBar .btn{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #cfd8d2;background:#fff;color:#14201a;font-size:14px}
 #featBar button.on{background:#2f9e44;border-color:#2f9e44;color:#fff;font-weight:600}
 #zoomBox{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 #zoomBox button{width:44px;height:44px;border-radius:10px;border:1px solid #cfd8d2;background:#fff;color:#14201a;font-size:20px}
@@ -86,7 +89,9 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
   </svg>
   <div id="zoomBox"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit drawing" style="font-size:13px">Fit</button></div>
   <div id="featBar" hidden></div>
-  <div id="selBar" hidden><button class="btn" id="fRot">Rotate</button><button class="btn" id="fFlip">Flip</button><button class="btn" id="fWider">Bigger</button><button class="btn" id="fNarrow">Smaller</button><button class="btn del" id="fDel">Delete</button></div>
+  <div id="selBar" hidden><button class="btn" id="fRot">Rotate 90°</button><button class="btn" id="fFlip">Flip hinge</button><button class="btn" id="fSwing">Flip swing</button><button class="btn" id="fNarrow">Width −</button><b id="fW" style="min-width:48px;text-align:center"></b><button class="btn" id="fWider">Width +</button><button class="btn" id="rName">Name</button><button class="btn" id="rUngroup">Edit walls one by one</button><button class="btn del" id="fDel">Delete</button><button class="btn" id="fDone">Done</button></div>
+  <div id="grpBar" hidden><b id="gN"></b><button class="btn" id="gRot">Rotate 90°</button><button class="btn" id="gDup">Duplicate</button><button class="btn del" id="gDel">Delete</button><button class="btn" id="gDone">Done</button></div>
+  <div id="eraseBar" hidden><span>Eraser size</span><input type="range" id="eraseR" min="0.25" max="3" step="0.25" style="width:150px"><b id="eraseRT"></b></div>
   <div id="hint"><span id="hintT"></span></div>
 </section>
 
@@ -205,7 +210,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <div id="repList" class="replist"></div>
     <p class="note">This page's diagram, its samples and their photos only show up in the reports ticked here.</p>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 15 (Dec 21, 2026)</p>
+    <p class="note">ERMS Field version 16 (Dec 23, 2026)</p>
   </div>
 </aside>
 </main>
@@ -275,7 +280,8 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
     </div>
     <style>.xpn.on[data-r=pos]{background:#e03131;border-color:#e03131;color:#fff}.xpn.on[data-r=neg]{background:#1c7ed6;border-color:#1c7ed6;color:#fff}</style>
     <div class="g2">
-      <label class="fld"><span>Location</span><input id="sLoc" class="inp"></label>
+      <label class="fld"><span>Location</span><input id="sLoc" class="inp">
+        <span id="sLocSameL" hidden style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:14px;font-weight:400"><input type="checkbox" id="sLocSame" style="width:20px;height:20px"><span id="sLocSameT"></span></span></label>
       <label class="fld"><span>Color / description</span><input id="sColor" class="inp" placeholder="e.g. White"></label>
       <label class="fld"><span>Condition</span><select id="sCond" class="inp"><option></option><option>Good</option><option>Damaged</option><option>Significantly damaged</option></select></label>
       <label class="fld"><span>Friability</span><select id="sFri" class="inp"><option value="">Auto</option><option>Friable</option><option>Non-Friable</option><option>N/A</option></select></label>
@@ -344,7 +350,7 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 var _a, _b, _c, _d, _e, _f, _g, _h;
 {
   let featSVG2 = function(f) {
-    const w = f.w, h = w / 2, st = 'fill="none" stroke="#1d2a22" stroke-width=".08"', sx = f.flip ? -1 : 1;
+    const w = f.w, h = w / 2, st = 'fill="none" stroke="#1d2a22" stroke-width=".08"', sx = f.flip ? -1 : 1, sy = f.swing ? -1 : 1;
     let g = "";
     if (f.kind === "door") g = `<rect x="${-h}" y="-.16" width="${w}" height=".32" fill="#fff"/><path d="M${-h} 0V${-w}" ${st}/><path d="M${-h} ${-w}A${w} ${w} 0 0 1 ${h} 0" ${st} stroke-dasharray=".2 .12"/>`;
     else if (f.kind === "dbldoor") g = `<rect x="${-h}" y="-.16" width="${w}" height=".32" fill="#fff"/><path d="M${-h} 0V${-h}M${h} 0V${-h}" ${st}/><path d="M${-h} ${-h}A${h} ${h} 0 0 1 0 0A${h} ${h} 0 0 1 ${h} ${-h}" ${st} stroke-dasharray=".2 .12"/>`;
@@ -361,7 +367,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       const bw = w, bh = WIDE.has(f.kind) ? w / 2 : w, r = f.kind === "column" ? 0 : Math.min(bw, bh) * 0.15;
       g = `<rect x="${-bw / 2}" y="${-bh / 2}" width="${bw}" height="${bh}" rx="${r}" fill="${f.kind === "column" ? "#1d2a22" : "#f1f3f5"}" stroke="#1d2a22" stroke-width=".06"/>` + (f.kind === "column" ? "" : `<text x="0" y=".03" font-size="${Math.min(bh * 0.42, bw / (SHORT[f.kind].length * 0.62))}" text-anchor="middle" dominant-baseline="middle" fill="#1d2a22" font-weight="700">${SHORT[f.kind]}</text>`);
     }
-    return `<g transform="translate(${f.x} ${f.y}) rotate(${f.a || 0}) scale(${sx} 1)">${g}</g>`;
+    return `<g transform="translate(${f.x} ${f.y}) rotate(${f.a || 0}) scale(${sx} ${sy})">${g}</g>`;
   }, wallSnap2 = function(p) {
     let best = null, bd = 1.8;
     for (const w of P().walls) {
@@ -452,7 +458,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     tool = t;
     bgMoving = false;
     $("#featBar").hidden = t !== "feature";
-    if (t !== "select") sel = null;
+    if (t !== "select" && !(t === "feature" && (sel == null ? void 0 : sel.kind) === "feature")) sel = null;
     syncSelBar2();
     $("#bgMove").classList.remove("pri");
     document.querySelectorAll(".tool").forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
@@ -571,7 +577,46 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       );
     }
     if (!forExport && sel && sel.kind === "room") out.push(`<circle cx="${sel.o.x}" cy="${sel.o.y + 0.55}" r=".12" fill="#1c7ed6"/>`);
+    if (!forExport) out.push(overlaySVG2(k));
     return out.join("");
+  }, overlaySVG2 = function(k) {
+    const o = [], hr = Math.max(0.3, 10 * k), H = (x, y, fill) => `<circle cx="${x}" cy="${y}" r="${hr}" fill="${fill || "#fff"}" stroke="#1c7ed6" stroke-width="${2.5 * k}"/>`;
+    const ft = (v) => (Math.abs(v) * S.gridFt).toFixed(1).replace(/\.0$/, "");
+    if (rectPrev) {
+      const b = rectBox(rectPrev);
+      o.push(
+        `<rect x="${b.x1}" y="${b.y1}" width="${b.x2 - b.x1}" height="${b.y2 - b.y1}" fill="#2f9e44" fill-opacity=".06" stroke="#2f9e44" stroke-width=".2" stroke-dasharray=".4 .25"/>`,
+        `<text x="${(b.x1 + b.x2) / 2}" y="${b.y1 - 0.5}" font-size="${Math.max(0.5, 13 * k)}" text-anchor="middle" fill="#2f9e44" font-weight="700">${ft(b.x2 - b.x1)} \xD7 ${ft(b.y2 - b.y1)} ft</text>`
+      );
+    }
+    if (marquee) {
+      const x = Math.min(marquee.a.x, marquee.b.x), y = Math.min(marquee.a.y, marquee.b.y);
+      o.push(`<rect x="${x}" y="${y}" width="${Math.abs(marquee.b.x - marquee.a.x)}" height="${Math.abs(marquee.b.y - marquee.a.y)}" fill="#1c7ed6" fill-opacity=".08" stroke="#1c7ed6" stroke-width="${2 * k}" stroke-dasharray="${8 * k} ${5 * k}"/>`);
+    }
+    if (eraserMark) o.push(`<circle cx="${eraserMark.x}" cy="${eraserMark.y}" r="${eraseR}" fill="#fa5252" fill-opacity=".12" stroke="#e03131" stroke-width="${2 * k}"/>`);
+    if ((sel == null ? void 0 : sel.kind) === "rect" && tool === "select") {
+      const b = rectBox(sel.o), mx = (b.x1 + b.x2) / 2, my = (b.y1 + b.y2) / 2;
+      o.push(
+        `<rect x="${b.x1}" y="${b.y1}" width="${b.x2 - b.x1}" height="${b.y2 - b.y1}" fill="#1c7ed6" fill-opacity=".05" stroke="#4dabf7" stroke-width="${3 * k}"/>`,
+        ...[[b.x1, b.y1], [b.x2, b.y1], [b.x2, b.y2], [b.x1, b.y2], [mx, b.y1], [b.x2, my], [mx, b.y2], [b.x1, my]].map(([x, y]) => H(x, y)),
+        `<circle cx="${mx}" cy="${my}" r="${hr * 1.3}" fill="#1c7ed6"/><path d="M${mx - hr * 0.8} ${my}H${mx + hr * 0.8}M${mx} ${my - hr * 0.8}V${my + hr * 0.8}" stroke="#fff" stroke-width="${2.5 * k}"/>`,
+        `<text x="${mx}" y="${b.y1 - 0.5}" font-size="${Math.max(0.5, 13 * k)}" text-anchor="middle" fill="#1c7ed6" font-weight="700">${ft(b.x2 - b.x1)} \xD7 ${ft(b.y2 - b.y1)} ft</text>`
+      );
+    }
+    if ((sel == null ? void 0 : sel.kind) === "feature" && ONWALL.has(sel.o.kind) && (tool === "select" || tool === "feature")) for (const e of featEnds(sel.o)) o.push(H(e.x, e.y));
+    if ((sel == null ? void 0 : sel.kind) === "group") {
+      for (const i of sel.items) {
+        if (i.kind === "wall") o.push(`<path d="${wallPath2(i.o)}" fill="none" stroke="#4dabf7" stroke-width=".14"/>`);
+        else if (i.kind === "rect") {
+          const b2 = rectBox(i.o);
+          o.push(`<rect x="${b2.x1}" y="${b2.y1}" width="${b2.x2 - b2.x1}" height="${b2.y2 - b2.y1}" fill="#1c7ed6" fill-opacity=".07" stroke="#4dabf7" stroke-width=".14"/>`);
+        } else o.push(`<circle cx="${i.o.x}" cy="${i.o.y}" r="${Math.max(0.7, 18 * k)}" fill="none" stroke="#1c7ed6" stroke-width="${2.5 * k}"/>`);
+      }
+      const b = groupBox2();
+      if (b.x0 < 1e8) o.push(`<rect x="${b.x0 - 0.4}" y="${b.y0 - 0.4}" width="${b.x1 - b.x0 + 0.8}" height="${b.y1 - b.y0 + 0.8}" fill="none" stroke="#1c7ed6" stroke-width="${1.5 * k}" stroke-dasharray="${6 * k} ${4 * k}"/>`);
+    }
+    if (snapMark) o.push(`<circle cx="${snapMark.x}" cy="${snapMark.y}" r="${Math.max(0.25, 8 * k)}" fill="#2f9e44" stroke="#fff" stroke-width="${2 * k}"/>`);
+    return o.join("");
   }, render2 = function() {
     const sig = JSON.stringify(usedSymbols2(P()));
     if (sig !== legendSig) {
@@ -591,7 +636,308 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     renderLegend2();
     renderSetup2();
     render2();
+  }, projSeg2 = function(w, p) {
+    const dx = w.x2 - w.x1, dy = w.y2 - w.y1, L2 = dx * dx + dy * dy;
+    if (!L2) return null;
+    const t = Math.max(0, Math.min(1, ((p.x - w.x1) * dx + (p.y - w.y1) * dy) / L2));
+    return { t, x: w.x1 + t * dx, y: w.y1 + t * dy };
+  }, snapOn2 = function(p, skip) {
+    const tol = Math.max(0.45, 14 / sc());
+    let best = null, bd = tol;
+    for (const w of P().walls) {
+      if (skip && skip(w)) continue;
+      for (const e of [{ x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }]) {
+        const d = dist(e, p);
+        if (d < bd) {
+          bd = d;
+          best = { x: e.x, y: e.y, kind: "end", w };
+        }
+      }
+    }
+    if (best) return best;
+    bd = tol * 0.8;
+    for (const w of P().walls) {
+      if (skip && skip(w) || w.cx != null) continue;
+      const q = projSeg2(w, p);
+      if (!q) continue;
+      const d = dist(q, p);
+      if (d < bd) {
+        bd = d;
+        const L = Math.hypot(w.x2 - w.x1, w.y2 - w.y1), tt = Math.round(q.t * L * 4) / 4 / L;
+        best = { x: r6(w.x1 + tt * (w.x2 - w.x1)), y: r6(w.y1 + tt * (w.y2 - w.y1)), kind: "on", w };
+      }
+    }
+    return best || { x: r2(p.x), y: r2(p.y), kind: "grid" };
+  }, pickDir2 = function(a, b, ref) {
+    const ang = Math.atan2(b.y - a.y, b.x - a.x), diff = (c) => Math.abs(Math.atan2(Math.sin(ang - c), Math.cos(ang - c)));
+    let best = null, bd = 1e9;
+    if (ref && ref.cx == null) {
+      const r = Math.atan2(ref.y2 - ref.y1, ref.x2 - ref.x1);
+      for (let k = 0; k < 4; k++) {
+        const c = r + k * Math.PI / 2, d = diff(c);
+        if (d < bd) {
+          bd = d;
+          best = { ang: c, grid: false };
+        }
+      }
+    }
+    if (best && bd < 0.21) return best;
+    for (let k = 0; k < 8; k++) {
+      const c = k * Math.PI / 4, d = diff(c);
+      if (d < bd) {
+        bd = d;
+        best = { ang: c, grid: true };
+      }
+    }
+    return best;
+  }, wallEnd2 = function(a, p, ref, free, skip) {
+    if (free) return { x: r6(p.x), y: r6(p.y), kind: "free" };
+    const s = snapOn2(p, skip);
+    if (!S.snapAngle || dist(a, p) < 0.3) return s;
+    const dir = pickDir2(a, s.kind === "grid" ? p : s, ref), ux = Math.cos(dir.ang), uy = Math.sin(dir.ang);
+    if (s.kind === "end" && Math.abs((s.x - a.x) * uy - (s.y - a.y) * ux) < 0.35) return s;
+    if (s.kind !== "grid") {
+      const w = s.w, wx = w.x2 - w.x1, wy = w.y2 - w.y1, den = ux * wy - uy * wx;
+      if (Math.abs(den) > 1e-6) {
+        const t = ((w.x1 - a.x) * wy - (w.y1 - a.y) * wx) / den, u = ((w.x1 - a.x) * uy - (w.y1 - a.y) * ux) / den;
+        if (t > 0 && u >= -1e-3 && u <= 1.001) {
+          const q = { x: r6(a.x + ux * t), y: r6(a.y + uy * t) };
+          if (dist(q, p) < Math.max(1, 30 / sc())) return { ...q, kind: "on", w };
+        }
+      }
+    }
+    const len = (p.x - a.x) * ux + (p.y - a.y) * uy;
+    if (dir.grid) {
+      const diag = Math.abs(ux) > 0.1 && Math.abs(uy) > 0.1, m2 = diag ? r2(len / Math.SQRT2) * Math.SQRT2 : r2(len);
+      return { x: r6(a.x + ux * m2), y: r6(a.y + uy * m2), kind: "grid" };
+    }
+    const m = Math.round(len * 4) / 4;
+    return { x: r6(a.x + ux * m), y: r6(a.y + uy * m), kind: "square" };
+  }, rebuildRects2 = function() {
+    const pg = P(), rs = RX();
+    pg.walls = pg.walls.filter((w) => !w.rid || rs.some((r) => r.id === w.rid));
+    for (const r of rs) pg.walls = pg.walls.filter((w) => w.rid !== r.id);
+    for (const r of rs) {
+      const x1 = Math.min(r.x1, r.x2), x2 = Math.max(r.x1, r.x2), y1 = Math.min(r.y1, r.y2), y2 = Math.max(r.y1, r.y2);
+      [[x1, y1, x2, y1], [x2, y1, x2, y2], [x2, y2, x1, y2], [x1, y2, x1, y1]].forEach(([ax, ay, bx, by], side) => {
+        const L = Math.hypot(bx - ax, by - ay);
+        if (L < 0.01) return;
+        const ux = (bx - ax) / L, uy = (by - ay) / L;
+        let free = [[0, L]];
+        for (const w of pg.walls) {
+          if (w.cx != null) continue;
+          if (Math.abs((w.x1 - ax) * uy - (w.y1 - ay) * ux) > 0.02 || Math.abs((w.x2 - ax) * uy - (w.y2 - ay) * ux) > 0.02) continue;
+          let t1 = (w.x1 - ax) * ux + (w.y1 - ay) * uy, t2 = (w.x2 - ax) * ux + (w.y2 - ay) * uy;
+          if (t1 > t2) [t1, t2] = [t2, t1];
+          free = free.flatMap(([s, e]) => {
+            if (t2 <= s + 1e-6 || t1 >= e - 1e-6) return [[s, e]];
+            const o = [];
+            if (t1 > s) o.push([s, t1]);
+            if (t2 < e) o.push([t2, e]);
+            return o;
+          });
+        }
+        free.forEach(([s, e], k) => {
+          if (e - s > 0.05) pg.walls.push({ id: `${r.id}-${side}-${k}`, rid: r.id, x1: r6(ax + ux * s), y1: r6(ay + uy * s), x2: r6(ax + ux * e), y2: r6(ay + uy * e) });
+        });
+      });
+    }
+  }, detachRect2 = function(r) {
+    const pg = P();
+    for (const w of pg.walls) if (w.rid === r.id) {
+      delete w.rid;
+      w.id = uid();
+    }
+    for (const x of pg.rooms) if (x.rid === r.id) delete x.rid;
+    pg.rects = RX().filter((x) => x !== r);
+  }, rectHandle2 = function(r, p, tol) {
+    const b = rectBox(r), mx = (b.x1 + b.x2) / 2, my = (b.y1 + b.y2) / 2;
+    const hs = [["x1y1", b.x1, b.y1], ["x2y1", b.x2, b.y1], ["x2y2", b.x2, b.y2], ["x1y2", b.x1, b.y2], ["y1", mx, b.y1], ["x2", b.x2, my], ["y2", mx, b.y2], ["x1", b.x1, my], ["move", mx, my]];
+    for (const [h, x, y] of hs) if (dist({ x, y }, p) < tol) return h;
+    return null;
+  }, hitItem2 = function(p) {
+    const h = hitTest2(p);
+    if (h && h.kind === "wall" && h.o.rid) {
+      const r = rectOf(h.o);
+      if (r) return { kind: "rect", o: r };
+    }
+    return h;
+  }, removeItem2 = function(i) {
+    const pg = P();
+    if (i.kind === "rect") {
+      pg.rects = RX().filter((r) => r !== i.o);
+      pg.walls = pg.walls.filter((w) => w.rid !== i.o.id);
+      pg.rooms = pg.rooms.filter((x) => x.rid !== i.o.id);
+      return;
+    }
+    for (const k of ["walls", "rooms", "samples", "features"]) pg[k] = pg[k].filter((x) => x !== i.o);
+  }, featEnd2 = function(f, p, tol) {
+    if (!ONWALL.has(f.kind)) return 0;
+    const [e1, e2] = featEnds(f);
+    return dist(e1, p) < tol ? 1 : dist(e2, p) < tol ? 2 : 0;
+  }, wallNear2 = function(p, maxd) {
+    let best = null, bd = maxd;
+    for (const w of P().walls) {
+      if (w.cx != null) continue;
+      const q = projSeg2(w, p);
+      if (!q) continue;
+      const d = dist(q, p);
+      if (d < bd) {
+        bd = d;
+        best = { w, t: q.t, L: Math.hypot(w.x2 - w.x1, w.y2 - w.y1), a: Math.atan2(w.y2 - w.y1, w.x2 - w.x1) * 180 / Math.PI };
+      }
+    }
+    return best;
+  }, doorSpan2 = function(d, p) {
+    const { w, L } = d.on, q = projSeg2(w, p), t0 = d.on.t;
+    let len = (q.t - t0) * L;
+    const wd = Math.max(0.5, r2(Math.abs(len))), sg = len < 0 ? -1 : 1, t1 = t0 + sg * wd / L;
+    const f = d.f;
+    f.w = wd;
+    f.x = r6(w.x1 + (t0 + t1) / 2 * (w.x2 - w.x1));
+    f.y = r6(w.y1 + (t0 + t1) / 2 * (w.y2 - w.y1));
+    f.a = (d.on.a + (sg < 0 ? 180 : 0)) % 360;
+  }, collectBox2 = function(a, b) {
+    const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+    const ins = (x, y) => x >= x0 - 1e-6 && x <= x1 + 1e-6 && y >= y0 - 1e-6 && y <= y1 + 1e-6, pg = P(), out = [];
+    for (const r of RX()) if (ins(r.x1, r.y1) && ins(r.x2, r.y2)) out.push({ kind: "rect", o: r });
+    for (const w of pg.walls) if (!w.rid && ins(w.x1, w.y1) && ins(w.x2, w.y2)) out.push({ kind: "wall", o: w });
+    for (const x of pg.rooms) if (!x.rid && ins(x.x, x.y)) out.push({ kind: "room", o: x });
+    for (const s of pg.samples) if (ins(s.x, s.y)) out.push({ kind: "sample", o: s });
+    for (const f of pg.features) if (ins(f.x, f.y)) out.push({ kind: "feature", o: f });
+    return out;
+  }, groupObjs2 = function() {
+    const out = new Set(sel.items.map((i) => i.o));
+    for (const i of sel.items) if (i.kind === "rect") {
+      for (const x of P().rooms) if (x.rid === i.o.id) out.add(x);
+    }
+    return [...out];
+  }, groupBox2 = function() {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const o of groupObjs2()) for (const [kx, ky] of PKEYS) if (o[kx] != null) {
+      x0 = Math.min(x0, o[kx]);
+      x1 = Math.max(x1, o[kx]);
+      y0 = Math.min(y0, o[ky]);
+      y1 = Math.max(y1, o[ky]);
+    }
+    return { x0, y0, x1, y1 };
+  }, groupRotate2 = function() {
+    const b = groupBox2(), c = { x: r2((b.x0 + b.x1) / 2), y: r2((b.y0 + b.y1) / 2) };
+    for (const o of groupObjs2()) {
+      for (const [kx, ky] of PKEYS) if (o[kx] != null) {
+        const x = o[kx], y = o[ky];
+        o[kx] = r6(c.x - (y - c.y));
+        o[ky] = r6(c.y + (x - c.x));
+      }
+      if ("kind" in o && "w" in o) o.a = ((o.a || 0) + 90) % 360;
+    }
+    for (const i of sel.items) if (i.kind === "rect") Object.assign(i.o, rectBox(i.o));
+    rebuildRects2();
+  }, groupDuplicate2 = function() {
+    const pg = P(), copies = [], cl = (o) => JSON.parse(JSON.stringify(o)), dx = 2, dy = 2;
+    const mv = (o) => {
+      for (const [kx, ky] of PKEYS) if (o[kx] != null) {
+        o[kx] += dx;
+        o[ky] += dy;
+      }
+      return o;
+    };
+    let skipped = 0;
+    for (const i of sel.items) {
+      if (i.kind === "sample") {
+        skipped++;
+        continue;
+      }
+      if (i.kind === "rect") {
+        const r = mv({ ...cl(i.o), id: uid() });
+        RX().push(r);
+        copies.push({ kind: "rect", o: r });
+        for (const x of pg.rooms.filter((x2) => x2.rid === i.o.id)) pg.rooms.push(mv({ ...cl(x), id: uid(), rid: r.id }));
+        continue;
+      }
+      const c = mv({ ...cl(i.o), id: uid() });
+      pg[i.kind === "wall" ? "walls" : i.kind === "room" ? "rooms" : "features"].push(c);
+      copies.push({ kind: i.kind, o: c });
+    }
+    rebuildRects2();
+    sel = copies.length ? { kind: "group", items: copies } : null;
+    hint2(skipped ? "Copied. Samples aren't copied (each sample needs its own number). Drag the copy into place." : "Copied. Drag the copy into place.");
+  }, bez2 = function(w, t) {
+    return w.cx == null ? { x: w.x1 + (w.x2 - w.x1) * t, y: w.y1 + (w.y2 - w.y1) * t } : qpt2(w, t);
+  }, subWall2 = function(w, ta, tb) {
+    const a = bez2(w, ta), b = bez2(w, tb), o = { id: uid(), x1: r6(a.x), y1: r6(a.y), x2: r6(b.x), y2: r6(b.y) };
+    if (w.cx != null) {
+      o.cx = r6((1 - ta) * (1 - tb) * w.x1 + ((1 - ta) * tb + ta * (1 - tb)) * w.cx + ta * tb * w.x2);
+      o.cy = r6((1 - ta) * (1 - tb) * w.y1 + ((1 - ta) * tb + ta * (1 - tb)) * w.cy + ta * tb * w.y2);
+    }
+    return o;
+  }, eraseAt2 = function(p) {
+    const pg = P(), R = eraseR;
+    let ch = false;
+    for (let i = Math.floor(p.x - R) - 1; i <= Math.floor(p.x + R); i++) for (let j = Math.floor(p.y - R) - 1; j <= Math.floor(p.y + R); j++) {
+      const k = i + "," + j;
+      if (!pg.cells[k]) continue;
+      const nx = Math.max(i, Math.min(i + 1, p.x)), ny = Math.max(j, Math.min(j + 1, p.y));
+      if (Math.hypot(nx - p.x, ny - p.y) < R) {
+        delete pg.cells[k];
+        ch = true;
+      }
+    }
+    const keep = [];
+    for (const w of pg.walls) {
+      let keepT = null;
+      if (w.cx == null) {
+        const dx = w.x2 - w.x1, dy = w.y2 - w.y1, A = dx * dx + dy * dy, fx = w.x1 - p.x, fy = w.y1 - p.y, B = 2 * (fx * dx + fy * dy), C3 = fx * fx + fy * fy - R * R, D = B * B - 4 * A * C3;
+        if (A && D > 0) {
+          const t1 = (-B - Math.sqrt(D)) / (2 * A), t2 = (-B + Math.sqrt(D)) / (2 * A);
+          if (t2 > 0 && t1 < 1) {
+            keepT = [];
+            if (t1 > 0) keepT.push([0, t1]);
+            if (t2 < 1) keepT.push([t2, 1]);
+          }
+        }
+      } else {
+        const N = 96, inside = [];
+        for (let k = 0; k <= N; k++) inside.push(dist(qpt2(w, k / N), p) < R);
+        if (inside.some(Boolean)) {
+          keepT = [];
+          let s = null;
+          for (let k = 0; k <= N; k++) {
+            if (!inside[k] && s == null) s = k;
+            if ((inside[k] || k === N) && s != null) {
+              const e = inside[k] ? k - 1 : k;
+              if (e > s) keepT.push([s / N, e / N]);
+              s = null;
+            }
+          }
+        }
+      }
+      if (!keepT) {
+        keep.push(w);
+        continue;
+      }
+      if (w.rid) {
+        const r = rectOf(w);
+        if (r) detachRect2(r);
+      }
+      ch = true;
+      const L = Math.hypot(w.x2 - w.x1, w.y2 - w.y1) || 1;
+      for (const [a, b] of keepT) if ((b - a) * L > 0.08) keep.push(subWall2(w, a, b));
+    }
+    pg.walls = keep;
+    return ch;
+  }, eraseLine2 = function(a, b) {
+    let ch = false;
+    const n = Math.max(1, Math.ceil(dist(a, b) / Math.max(0.1, eraseR / 2)));
+    for (let k = 1; k <= n; k++) ch = eraseAt2({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }) || ch;
+    return ch;
+  }, wallPreview2 = function(d, p) {
+    const b = wallEnd2(d.a, p, d.ref, d.free);
+    preview = { x1: d.a.x, y1: d.a.y, x2: b.x, y2: b.y };
+    snapMark = marked(b);
+    render2();
   }, endPtr2 = function(e) {
+    var _a2;
     ptrs.delete(e.pointerId);
     if (pinch) {
       if (ptrs.size < 2) pinch = null;
@@ -600,6 +946,9 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     if (!drag) return;
     const d = drag;
     drag = null;
+    if (d.tm) clearTimeout(d.tm);
+    snapMark = null;
+    const tapped = d.sx != null && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 12;
     if (d.mode === "wall") {
       const w = preview;
       preview = null;
@@ -615,21 +964,112 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
           setToolSilently2("select");
         }
         P().walls.push(nw);
+        rebuildRects2();
         save();
       }
       render2();
       return;
     }
-    if (d.mode === "erase" && !d.moved) {
-      const h = hitTest2(d.p);
-      if (h) {
-        const pg = P();
-        pg.walls = pg.walls.filter((x) => x !== h.o);
-        pg.rooms = pg.rooms.filter((x) => x !== h.o);
-        pg.samples = pg.samples.filter((x) => x !== h.o);
-        pg.features = pg.features.filter((x) => x !== h.o);
+    if (d.mode === "rect") {
+      const r0 = rectPrev;
+      rectPrev = null;
+      if (r0 && Math.abs(r0.x2 - r0.x1) >= 0.5 && Math.abs(r0.y2 - r0.y1) >= 0.5) {
+        snapshot();
+        const r = { id: uid(), x1: Math.min(r0.x1, r0.x2), y1: Math.min(r0.y1, r0.y2), x2: Math.max(r0.x1, r0.x2), y2: Math.max(r0.y1, r0.y2) };
+        RX().push(r);
+        rebuildRects2();
+        save();
+        render2();
+        ask2("Room name (optional)", "", "Leave blank and tap OK for no name. Tap it later with Select to resize or move it.", (v) => {
+          if (!v) return;
+          P().rooms.push({ id: uid(), rid: r.id, x: r6((r.x1 + r.x2) / 2), y: r6((r.y1 + r.y2) / 2), name: v });
+          save();
+          render2();
+        });
+      } else render2();
+      return;
+    }
+    if (d.mode === "marquee") {
+      const m = marquee;
+      marquee = null;
+      if (m && !tapped) {
+        const items = collectBox2(m.a, m.b);
+        sel = items.length ? { kind: "group", items } : null;
+        if (items.length) hint2("Drag any selected item to move them all. Tap items to add or remove them.");
+      } else sel = null;
+      syncSelBar2();
+      render2();
+      return;
+    }
+    if (d.mode === "gadd") {
+      if (tapped) {
+        sel.items.push(d.h);
+        syncSelBar2();
+        render2();
       }
+      return;
+    }
+    if (d.mode === "gmove") {
+      if (!d.moved) {
+        sel.items = sel.items.filter((i) => i.o !== d.h.o);
+        if (!sel.items.length) sel = null;
+        syncSelBar2();
+        render2();
+        return;
+      }
+      rebuildRects2();
+      save();
+      render2();
       renderSamples2();
+      return;
+    }
+    if (d.mode === "erase") {
+      eraserMark = null;
+      if (d.pushed) {
+        rebuildRects2();
+        save();
+      }
+      render2();
+      return;
+    }
+    if (d.mode === "door") {
+      if (!d.moved) {
+        const q = projSeg2(d.on.w, d.p0);
+        d.f.x = r6(q.x);
+        d.f.y = r6(q.y);
+      }
+      save();
+      syncSelBar2();
+      render2();
+      hint2("Use the buttons below to flip the swing or hinge, or drag the blue end dots to resize.");
+      return;
+    }
+    if (d.mode === "featEnd") {
+      if (d.pushed) save();
+      render2();
+      return;
+    }
+    if (d.mode === "rectEdit") {
+      if (!d.pushed) {
+        if (d.h === "move" && tapped) syncSelBar2();
+        render2();
+        return;
+      }
+      const b = rectBox(d.r);
+      Object.assign(d.r, b);
+      if (b.x2 - b.x1 < 0.5 || b.y2 - b.y1 < 0.5) {
+        restore(d.snap);
+        undoStack.pop();
+        syncUndo();
+        sel = null;
+        syncSelBar2();
+        hint2("A rectangle needs some size.");
+        return;
+      }
+      rebuildRects2();
+      save();
+      render2();
+      return;
     }
     if (d.mode === "move" && !d.moved) {
       if (d.kind === "sample") openSheet2(d.o);
@@ -637,13 +1077,34 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       syncSelBar2();
       return;
     }
-    if (["paint", "erase", "move", "wallEdit", "bg"].includes(d.mode)) {
+    if (d.mode === "wallEdit") {
+      if ((_a2 = sel == null ? void 0 : sel.o) == null ? void 0 : _a2.rid) {
+        const r = rectOf(sel.o);
+        if (r) detachRect2(r);
+      }
+      rebuildRects2();
+    }
+    if (["paint", "move", "wallEdit", "bg"].includes(d.mode)) {
       save();
       render2();
       if (d.mode === "move" && d.o && "num" in d.o) renderSamples2();
       return;
     }
-    if (d.mode === "tap" && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 12) {
+    if (d.mode === "tap" && tapped) {
+      if (tool === "del") {
+        const h = hitItem2(d.p);
+        if (h) {
+          snapshot();
+          removeItem2(h);
+          rebuildRects2();
+          if (sel && (sel.o === h.o || inGroup(h.o))) sel = null;
+          save();
+          syncSelBar2();
+          renderAll2();
+          hint2(h.kind === "rect" ? "Rectangle room deleted. Undo brings it back." : "Deleted. Undo brings it back.");
+        }
+        return;
+      }
       if (tool === "room") ask2("Room name", "", "e.g. Kitchen, Office 2, Hallway", (v) => {
         if (!v) return;
         snapshot();
@@ -716,20 +1177,20 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
         const n = P().features.find((x) => x.kind === "north");
         n.x = Math.round(d.p.x * 2) / 2;
         n.y = Math.round(d.p.y * 2) / 2;
+        sel = { kind: "feature", o: n };
         save();
+        syncSelBar2();
         render2();
-        hint2("North arrow moved. Use Select > Rotate to point it north.");
+        hint2("North arrow moved. Tap Rotate below to point it north.");
       } else if (tool === "feature") {
         snapshot();
         const f = { id: uid(), kind: featKind, x: Math.round(d.p.x * 2) / 2, y: Math.round(d.p.y * 2) / 2, a: 0, w: FEATS[featKind][1] };
         if (featKind === "stairs") f.len = 7;
-        if (ONWALL.has(featKind)) {
-          const ws = wallSnap2(d.p);
-          if (ws) Object.assign(f, ws);
-          else hint2("Tip: tap right on a wall and doors/windows line up with it.");
-        }
+        if (ONWALL.has(featKind)) hint2("Tip: press right on a wall and drag along it to place a door or window at its real width.");
         P().features.push(f);
+        sel = { kind: "feature", o: f };
         save();
+        syncSelBar2();
         render2();
       }
     }
@@ -865,6 +1326,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       unit: s.unit || "",
       flow: s.flow || "",
       xrfResult: s.xrfResult || "",
+      location: s.location || "",
       from: s.num
     };
     cur = null;
@@ -876,6 +1338,14 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     const L = S.lastSampleInfo;
     $("#sSame").hidden = !(L && cur && L.from !== cur.num);
     if (L) $("#sSame").textContent = `Same as #${L.from}`;
+    const show = !!(L && cur && L.from !== cur.num && L.location);
+    $("#sLocSameL").hidden = !show;
+    $("#sLocSameL").style.display = show ? "flex" : "none";
+    if (show) {
+      $("#sLocSameT").textContent = `Same location as #${L.from} (${L.location})`;
+      $("#sLocSame").checked = !!cur.location && cur.location === L.location;
+      locBefore = $("#sLoc").value;
+    }
   }, ask2 = function(title, val, note, cb) {
     $("#dlgT").textContent = title;
     $("#dlgI").value = val;
@@ -884,7 +1354,25 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     $("#dlg").hidden = false;
     setTimeout(() => $("#dlgI").focus(), 50);
   }, syncSelBar2 = function() {
-    $("#selBar").hidden = !(tool === "select" && (sel == null ? void 0 : sel.kind) === "feature");
+    const f = (sel == null ? void 0 : sel.kind) === "feature" && (tool === "select" || tool === "feature") ? sel.o : null, r = (sel == null ? void 0 : sel.kind) === "rect" && tool === "select" ? sel.o : null, g = (sel == null ? void 0 : sel.kind) === "group" && tool === "select";
+    $("#selBar").hidden = !(f || r);
+    const show = (id, on) => $(id).hidden = !on;
+    show("#fRot", !!f);
+    show("#fFlip", !!f && f.kind === "door");
+    show("#fSwing", !!f && ["door", "dbldoor", "stairs"].includes(f.kind));
+    for (const id of ["#fNarrow", "#fWider", "#fW"]) show(id, !!f && f.kind !== "north");
+    show("#rName", !!r);
+    show("#rUngroup", !!r);
+    if (f) {
+      $("#fW").textContent = (f.w * S.gridFt).toFixed(1) + " ft";
+      $("#fSwing").textContent = f.kind === "stairs" ? "Flip direction" : "Flip swing";
+      $("#fRot").textContent = f.kind === "north" ? "Rotate 45\xB0" : "Rotate 90\xB0";
+    }
+    $("#grpBar").hidden = !g;
+    if (g) $("#gN").textContent = `${sel.items.length} selected`;
+    $("#eraseBar").hidden = tool !== "erase";
+    $("#eraseR").value = eraseR;
+    $("#eraseRT").textContent = `${(eraseR * 2 * S.gridFt).toFixed(1)} ft wide`;
   }, parseXrfPages2 = function(pages) {
     var _a2;
     const out = [];
@@ -1004,6 +1492,10 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     for (const k of ["samples", "notes", "legend", "photos", "coc", "setup"]) $("#tab-" + k).hidden = k !== t;
     $("#panel").classList.remove("hide");
   }, renderSamples2 = function() {
+    if (typeof syncLine2 === "function") try {
+      syncLine2();
+    } catch (_) {
+    }
     const all = S.pages.flatMap((pg, i) => pg.samples.map((s) => ({ s, i })));
     $("#tab-samples").innerHTML = (all.length ? all.map(({ s, i }) => `<button class="srow" data-id="${s.id}" data-p="${i}"><span class="n">${esc(s.num)}</span><span class="m">${esc(s.type === XRF ? "XRF \u2013 " + (xrfText(s) || "not marked") : s.material || "Material not set")}</span><span class="l">${esc([s.type === XRF ? "" : s.type, s.location, S.pages.length > 1 ? S.pages[i].name : "", (s.photos || []).length ? s.photos.length + " photo" + (s.photos.length > 1 ? "s" : "") : ""].filter(Boolean).join(" \xB7 "))}</span></button>`).join("") : '<p class="note">No samples yet. Choose <b>Sample</b> and tap the diagram where each sample was taken.</p>') + `<p class="note">${all.length} sample(s). Next sample: <b>${esc(nextNum2())}</b> \xB7 next XRF test: <b>#${esc(nextXrf2())}</b></p>`;
   }, usedSymbols2 = function(pg) {
@@ -1282,7 +1774,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       $("#syncBtn").disabled = true;
       return;
     }
-    n.textContent = !auth ? "Sign in (Jobs button) to send this job to ERMS." : y.busy ? "Sending to ERMS\u2026" : y.at ? `Sent to ERMS ${new Date(y.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` + ((S.dirtyAt || 0) > y.at ? " \xB7 changes since then" : " \xB7 up to date") + (y.err ? ` \xB7 last try failed: ${y.err}` : "") : y.err ? "Not sent yet: " + y.err : "Not sent to ERMS yet.";
+    n.textContent = !auth ? "Sign in (Jobs button) to send this job to ERMS." : y.busy ? "Sending to ERMS\u2026" : y.at ? `Sent to ERMS ${new Date(y.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` + (y.n != null ? ` \xB7 ERMS has ${y.n} sample${y.n === 1 ? "" : "s"}, this iPad has ${allSamples().length}` : "") + ((S.dirtyAt || 0) > y.at ? " \xB7 changes since then (sends by itself)" : " \xB7 up to date") + (y.err ? ` \xB7 last try failed: ${y.err}` : "") : y.err ? "Not sent yet: " + y.err : "Not sent to ERMS yet.";
     $("#syncBtn").disabled = !!y.busy;
   }, countsOf2 = function(pages, samples) {
     pages = pages || [];
@@ -1308,7 +1800,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     writeJobs2(all);
     const keep = { job: S.job, project: S.project, coc: S.coc, sitePhotos: S.sitePhotos };
     restoreJob2({
-      pages: d.pages.map((pg) => ({ ...blankPage(pg.name || "Floor"), ...pg, walls: pg.walls || [], rooms: pg.rooms || [], samples: pg.samples || [], features: pg.features || [], cells: pg.cells || {} })),
+      pages: d.pages.map((pg) => ({ ...blankPage(pg.name || "Floor"), ...pg, walls: pg.walls || [], rects: pg.rects || [], rooms: pg.rooms || [], samples: pg.samples || [], features: pg.features || [], cells: pg.cells || {} })),
       legend: ((_d2 = d.legend) == null ? void 0 : _d2.length) ? d.legend : S.legend,
       cur: 0,
       notes: r.notes || S.notes || "",
@@ -1342,13 +1834,13 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     });
   }, copyDiagram2 = function(pages) {
     const cl = (x) => JSON.parse(JSON.stringify(x || []));
-    S.pages = drawnPages(pages).map((p) => ({ ...blankPage(p.name, S.report ? [S.report] : []), walls: cl(p.walls), rooms: cl(p.rooms), features: cl(p.features), bg: p.bg ? JSON.parse(JSON.stringify(p.bg)) : null }));
+    S.pages = drawnPages(pages).map((p) => ({ ...blankPage(p.name, S.report ? [S.report] : []), walls: cl(p.walls), rects: cl(p.rects || []), rooms: cl(p.rooms), features: cl(p.features), bg: p.bg ? JSON.parse(JSON.stringify(p.bg)) : null }));
     if (!S.pages.length) S.pages = [blankPage("Floor 1", S.report ? [S.report] : [])];
     S.cur = 0;
     S.legend = [{ id: uid(), color: COLORS[0], label: "" }];
     S.activeColor = S.legend[0].id;
   };
-  var featSVG = featSVG2, wallSnap = wallSnap2, safeName = safeName2, isCompany = isCompany2, clientFolder = clientFolder2, storeOk = storeOk2, persistNow = persistNow2, writeJobs = writeJobs2, setTool = setTool2, hint = hint2, toW = toW2, ends = ends2, snapPt = snapPt2, angleSnap = angleSnap2, qpt = qpt2, wallDist = wallDist2, hitTest = hitTest2, nearestRoom = nearestRoom2, fmtNum = fmtNum2, nextXrf = nextXrf2, nextNum = nextNum2, wallPath = wallPath2, sceneSVG = sceneSVG2, render = render2, renderAll = renderAll2, endPtr = endPtr2, setToolSilently = setToolSilently2, renameRoom = renameRoom2, zoomBy = zoomBy2, bounds = bounds2, fit = fit2, paintAt = paintAt2, syncType = syncType2, airVol = airVol2, xrfChips = xrfChips2, openSheet = openSheet2, mats = mats2, closeSheet = closeSheet2, sameBtn = sameBtn2, ask = ask2, syncSelBar = syncSelBar2, parseXrfPages = parseXrfPages2, parseXrfCsv = parseXrfCsv2, applyXrf = applyXrf2, showTab = showTab2, renderSamples = renderSamples2, usedSymbols = usedSymbols2, symbolSVG = symbolSVG2, renderLegend = renderLegend2, renderPages = renderPages2, renderReports = renderReports2, renderSetup = renderSetup2, renderBg = renderBg2, photoItems = photoItems2, fileFor = fileFor2, C = C2, analyses = analyses2, renderCoc = renderCoc2, drawSig = drawSig2, deliver = deliver2, showAcct = showAcct2, signInForm = signInForm2, parseRows = parseRows2, jobMsg = jobMsg2, renderJobs = renderJobs2, stashJob = stashJob2, blankJob = blankJob2, restoreJob = restoreJob2, renderSavedJobs = renderSavedJobs2, gate = gate2, startFlow = startFlow2, renderNotes = renderNotes2, syncLine = syncLine2, countsOf = countsOf2, loadErmsCopy = loadErmsCopy2, tagPages = tagPages2, pickFrom = pickFrom2, copyDiagram = copyDiagram2;
+  var featSVG = featSVG2, wallSnap = wallSnap2, safeName = safeName2, isCompany = isCompany2, clientFolder = clientFolder2, storeOk = storeOk2, persistNow = persistNow2, writeJobs = writeJobs2, setTool = setTool2, hint = hint2, toW = toW2, ends = ends2, snapPt = snapPt2, angleSnap = angleSnap2, qpt = qpt2, wallDist = wallDist2, hitTest = hitTest2, nearestRoom = nearestRoom2, fmtNum = fmtNum2, nextXrf = nextXrf2, nextNum = nextNum2, wallPath = wallPath2, sceneSVG = sceneSVG2, overlaySVG = overlaySVG2, render = render2, renderAll = renderAll2, projSeg = projSeg2, snapOn = snapOn2, pickDir = pickDir2, wallEnd = wallEnd2, rebuildRects = rebuildRects2, detachRect = detachRect2, rectHandle = rectHandle2, hitItem = hitItem2, removeItem = removeItem2, featEnd = featEnd2, wallNear = wallNear2, doorSpan = doorSpan2, collectBox = collectBox2, groupObjs = groupObjs2, groupBox = groupBox2, groupRotate = groupRotate2, groupDuplicate = groupDuplicate2, bez = bez2, subWall = subWall2, eraseAt = eraseAt2, eraseLine = eraseLine2, wallPreview = wallPreview2, endPtr = endPtr2, setToolSilently = setToolSilently2, renameRoom = renameRoom2, zoomBy = zoomBy2, bounds = bounds2, fit = fit2, paintAt = paintAt2, syncType = syncType2, airVol = airVol2, xrfChips = xrfChips2, openSheet = openSheet2, mats = mats2, closeSheet = closeSheet2, sameBtn = sameBtn2, ask = ask2, syncSelBar = syncSelBar2, parseXrfPages = parseXrfPages2, parseXrfCsv = parseXrfCsv2, applyXrf = applyXrf2, showTab = showTab2, renderSamples = renderSamples2, usedSymbols = usedSymbols2, symbolSVG = symbolSVG2, renderLegend = renderLegend2, renderPages = renderPages2, renderReports = renderReports2, renderSetup = renderSetup2, renderBg = renderBg2, photoItems = photoItems2, fileFor = fileFor2, C = C2, analyses = analyses2, renderCoc = renderCoc2, drawSig = drawSig2, deliver = deliver2, showAcct = showAcct2, signInForm = signInForm2, parseRows = parseRows2, jobMsg = jobMsg2, renderJobs = renderJobs2, stashJob = stashJob2, blankJob = blankJob2, restoreJob = restoreJob2, renderSavedJobs = renderSavedJobs2, gate = gate2, startFlow = startFlow2, renderNotes = renderNotes2, syncLine = syncLine2, countsOf = countsOf2, loadErmsCopy = loadErmsCopy2, tagPages = tagPages2, pickFrom = pickFrom2, copyDiagram = copyDiagram2;
   if (!("PointerEvent" in window)) throw new Error("This iPad's Safari is too old for ERMS Field (needs iPadOS 13 or newer).");
   (_a = document.getElementById("oldIos")) == null ? void 0 : _a.remove();
   const $ = (s) => document.querySelector(s);
@@ -1434,7 +1926,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     substrate: ["Drywall", "Plaster", "Wood", "Metal", "Concrete", "Brick", "Block", "Ceramic", "Porcelain", "Plastic", "Stucco"]
   };
   const XCOND = ["Intact", "Fair", "Poor"];
-  const blankPage = (n, reports) => ({ id: uid(), name: n, walls: [], rooms: [], samples: [], features: [], cells: {}, bg: null, reports: reports || [] });
+  const blankPage = (n, reports) => ({ id: uid(), name: n, walls: [], rects: [], rooms: [], samples: [], features: [], cells: {}, bg: null, reports: reports || [] });
   const REPORTS = [
     ["ASB_WRITER", "Asbestos Inspection"],
     ["CLEAR", "Asbestos Clearance"],
@@ -1606,6 +2098,8 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
   };
   const ICON = {
     select: '<path d="M5 3l14 8-6 2-3 6z"/>',
+    rect: '<rect x="4" y="6" width="16" height="12"/><circle cx="4" cy="6" r="1.6"/><circle cx="20" cy="18" r="1.6"/>',
+    del: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
     wall: '<path d="M4 20L20 4"/><circle cx="4" cy="20" r="2"/><circle cx="20" cy="4" r="2"/>',
     curve: '<path d="M4 20C4 9 9 4 20 4"/>',
     room: '<path d="M4 6h16M12 6v14M8 20h8"/>',
@@ -1616,17 +2110,19 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     erase: '<path d="M7 21h10M5 15l8-11 7 6-8 11H8z"/>',
     pan: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>'
   };
-  const TOOLS = [["select", "Select"], ["wall", "Wall"], ["curve", "Curved"], ["room", "Room"], ["sample", "Sample"], ["xrf", "XRF"], ["feature", "Features"], ["paint", "Color"], ["erase", "Erase"], ["pan", "Move"]];
+  const TOOLS = [["select", "Select"], ["wall", "Wall"], ["rect", "Rectangle"], ["curve", "Curved"], ["room", "Room"], ["sample", "Sample"], ["xrf", "XRF"], ["feature", "Features"], ["paint", "Color"], ["erase", "Eraser"], ["del", "Delete"], ["pan", "Move"]];
   const HINTS = {
-    select: "Tap to select. Drag samples, labels, features or wall ends. Drag a wall's middle dot to curve it. Tap a door or window to rotate, flip or resize it.",
-    wall: "Drag to draw a wall. It snaps to the grid and to straight lines.",
+    select: "Tap to select. Drag across empty space to select a group, then drag it to move. Tap a rectangle room to resize it. Tap a door to rotate, flip or resize it.",
+    wall: "Drag to draw a wall. It snaps onto other walls and squares up with them. Hold still to draw freely.",
+    rect: "Drag from one corner to the opposite corner to draw a room's four walls. Tap it later with Select to resize or move it.",
+    del: "Tap a wall, room, door, sample or label to delete the whole thing.",
     curve: "Drag to draw a wall, then drag its middle dot to bend it.",
     room: "Tap inside a room to name it. Samples placed nearby get that location.",
     sample: "Tap where the sample was taken.",
     xrf: "Tap each spot in the order you shoot it with the XRF, then mark it Positive or Negative.",
-    feature: "Pick a feature above, then tap to place it. Doors and windows snap onto the nearest wall. Rotate the north arrow with Select > Rotate.",
+    feature: "Pick a feature above. Doors and windows: press on the wall where it starts and drag to where it ends. Others: tap to place.",
     paint: "Tap or drag over grid squares to color them. Pick the color in the Legend.",
-    erase: "Tap a wall, label or sample to remove it. Drag over colored squares to clear them.",
+    erase: "Drag over walls or colored squares to rub out just that part. Set the size below. To remove a whole item, use Delete.",
     pan: "Drag to move around. Pinch with two fingers to zoom."
   };
   $("#tools").innerHTML = TOOLS.map(([k, l]) => `<button class="tool" data-tool="${k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${l}</button>`).join("") + '<div class="tsep"></div>';
@@ -1645,8 +2141,30 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
   };
   let sel = null, preview = null, bgMoving = false;
   let legendSig = "";
+  const RX = () => P().rects || (P().rects = []);
+  const r2 = (v) => Math.round(v * 2) / 2, r6 = (v) => Math.round(v * 1e6) / 1e6;
+  let snapMark = null, rectPrev = null, marquee = null, eraserMark = null;
+  let eraseR = +(localStorage.getItem("erms-field-eraser") || 0.5);
+  const marked = (q) => q && (q.kind === "end" || q.kind === "on") ? { x: q.x, y: q.y } : null;
+  const rectOf = (w) => w && w.rid ? RX().find((r) => r.id === w.rid) : null;
+  const rectBox = (r) => ({ x1: Math.min(r.x1, r.x2), x2: Math.max(r.x1, r.x2), y1: Math.min(r.y1, r.y2), y2: Math.max(r.y1, r.y2) });
+  const featEnds = (f) => {
+    const a = (f.a || 0) * Math.PI / 180, h = f.w / 2;
+    return [{ x: f.x - Math.cos(a) * h, y: f.y - Math.sin(a) * h }, { x: f.x + Math.cos(a) * h, y: f.y + Math.sin(a) * h }];
+  };
+  const inGroup = (o) => (sel == null ? void 0 : sel.kind) === "group" && sel.items.some((i) => i.o === o);
+  const PKEYS = [["x", "y"], ["x1", "y1"], ["x2", "y2"], ["cx", "cy"]];
   const ptrs = /* @__PURE__ */ new Map();
   let drag = null, pinch = null;
+  const lazyPush = (d) => {
+    if (!d.pushed) {
+      undoStack.push(d.snap);
+      if (undoStack.length > 80) undoStack.shift();
+      redoStack = [];
+      syncUndo();
+      d.pushed = true;
+    }
+  };
   svg.addEventListener("pointerdown", (e) => {
     try {
       svg.setPointerCapture(e.pointerId);
@@ -1656,18 +2174,25 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     if (ptrs.size === 2) {
       const [a, b] = [...ptrs.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, v: { ...view } };
-      if (drag == null ? void 0 : drag.snap) {
+      if ((drag == null ? void 0 : drag.snap) && drag.pushed) {
         restore(drag.snap);
         undoStack.pop();
         syncUndo();
+        sel = null;
+        syncSelBar2();
       }
+      if (drag == null ? void 0 : drag.tm) clearTimeout(drag.tm);
       drag = null;
       preview = null;
+      rectPrev = null;
+      marquee = null;
+      snapMark = null;
+      eraserMark = null;
       render2();
       return;
     }
     if (ptrs.size > 2) return;
-    const p = toW2(e.clientX, e.clientY);
+    const p = toW2(e.clientX, e.clientY), tol = Math.max(0.5, 16 / sc());
     if (tool === "pan" || e.button === 1) {
       drag = { mode: "pan", sx: e.clientX, sy: e.clientY, v: { ...view } };
       return;
@@ -1678,21 +2203,69 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       return;
     }
     if (tool === "wall" || tool === "curve") {
-      const a = snapPt2(p);
-      drag = { mode: "wall", a };
-      preview = { x1: a.x, y1: a.y, x2: a.x, y2: a.y };
+      const s = snapOn2(p);
+      drag = { mode: "wall", a: { x: s.x, y: s.y }, ref: s.w || null, tx: e.clientX, ty: e.clientY, lp: p };
+      preview = { x1: s.x, y1: s.y, x2: s.x, y2: s.y };
+      snapMark = marked(s);
       render2();
       return;
     }
-    if (tool === "paint" || tool === "erase") {
-      snapshot();
-      drag = { mode: tool, last: null, moved: false, p };
-      paintAt2(p, tool === "erase");
+    if (tool === "rect") {
+      const s = snapOn2(p);
+      drag = { mode: "rect", a: { x: s.x, y: s.y } };
+      rectPrev = { x1: s.x, y1: s.y, x2: s.x, y2: s.y };
+      snapMark = marked(s);
+      render2();
       return;
+    }
+    if (tool === "paint") {
+      snapshot();
+      drag = { mode: "paint", last: null, moved: false, p };
+      paintAt2(p, false);
+      return;
+    }
+    if (tool === "erase") {
+      drag = { mode: "erase", last: p, snap: JSON.stringify(S) };
+      eraserMark = p;
+      if (eraseAt2(p)) lazyPush(drag);
+      render2();
+      return;
+    }
+    if (tool === "del") {
+      drag = { mode: "tap", p, sx: e.clientX, sy: e.clientY };
+      return;
+    }
+    if (tool === "feature" || tool === "select") {
+      if ((sel == null ? void 0 : sel.kind) === "feature") {
+        const which = featEnd2(sel.o, p, tol);
+        if (which) {
+          drag = { mode: "featEnd", which, f: sel.o, snap: JSON.stringify(S) };
+          return;
+        }
+      }
+    }
+    if (tool === "feature" && ONWALL.has(featKind)) {
+      const on = wallNear2(p, Math.max(1, 24 / sc()));
+      if (on) {
+        snapshot();
+        const f = { id: uid(), kind: featKind, x: 0, y: 0, a: 0, w: FEATS[featKind][1] };
+        P().features.push(f);
+        drag = { mode: "door", on, f, p0: p, moved: false };
+        doorSpan2(drag, p);
+        const q = projSeg2(on.w, p);
+        f.w = FEATS[featKind][1];
+        f.x = r6(q.x);
+        f.y = r6(q.y);
+        f.a = on.a;
+        sel = { kind: "feature", o: f };
+        syncSelBar2();
+        render2();
+        return;
+      }
     }
     if (tool === "select") {
       if ((sel == null ? void 0 : sel.kind) === "wall") {
-        const w = sel.o, tol = Math.max(0.5, 16 / sc());
+        const w = sel.o;
         const which = dist(p, { x: w.x1, y: w.y1 }) < tol ? 1 : dist(p, { x: w.x2, y: w.y2 }) < tol ? 2 : dist(p, wallMid(w)) < tol ? 3 : 0;
         if (which) {
           snapshot();
@@ -1700,11 +2273,42 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
           return;
         }
       }
-      const h = hitTest2(p);
+      if ((sel == null ? void 0 : sel.kind) === "rect") {
+        const hd = rectHandle2(sel.o, p, tol);
+        if (hd) {
+          drag = { mode: "rectEdit", h: hd, r: sel.o, p0: p, o: { ...sel.o }, snap: JSON.stringify(S) };
+          return;
+        }
+      }
+      const h = hitItem2(p);
+      if ((sel == null ? void 0 : sel.kind) === "group") {
+        if (h && inGroup(h.o)) {
+          const objs = groupObjs2();
+          drag = { mode: "gmove", p0: p, h, objs, orig: objs.map((o) => ({ ...o })), snap: JSON.stringify(S), moved: false };
+          return;
+        }
+        if (h) {
+          drag = { mode: "gadd", h, sx: e.clientX, sy: e.clientY };
+          return;
+        }
+        drag = { mode: "marquee", a: p, sx: e.clientX, sy: e.clientY };
+        return;
+      }
+      if (!h) {
+        sel = null;
+        syncSelBar2();
+        drag = { mode: "marquee", a: p, sx: e.clientX, sy: e.clientY };
+        render2();
+        return;
+      }
       sel = h;
       render2();
       syncSelBar2();
-      if (h && h.kind !== "wall") {
+      if (h.kind === "rect") {
+        drag = { mode: "rectEdit", h: "move", r: h.o, p0: p, o: { ...h.o }, snap: JSON.stringify(S) };
+        return;
+      }
+      if (h.kind !== "wall") {
         drag = { mode: "move", o: h.o, kind: h.kind, dx: h.o.x - p.x, dy: h.o.y - p.y, moved: false, snap: JSON.stringify(S) };
       }
       return;
@@ -1733,18 +2337,97 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       P().bg.y = drag.oy + p.y - drag.p.y;
       render2();
     } else if (drag.mode === "wall") {
-      let b = snapPt2(p);
-      b = angleSnap2(drag.a, b);
-      preview = { x1: drag.a.x, y1: drag.a.y, x2: b.x, y2: b.y };
+      const d = drag;
+      if (!d.free && Math.hypot(e.clientX - d.tx, e.clientY - d.ty) > 6) {
+        d.tx = e.clientX;
+        d.ty = e.clientY;
+        clearTimeout(d.tm);
+        if (dist(p, d.a) > 0.4) d.tm = setTimeout(() => {
+          if (drag === d) {
+            d.free = true;
+            hint2("Snapping off for this wall. Draw it freely.");
+            wallPreview2(d, d.lp);
+          }
+        }, 700);
+      }
+      d.lp = p;
+      wallPreview2(d, p);
+    } else if (drag.mode === "rect") {
+      const b = snapOn2(p);
+      rectPrev = { x1: drag.a.x, y1: drag.a.y, x2: b.x, y2: b.y };
+      snapMark = marked(b);
       render2();
-    } else if (drag.mode === "paint" || drag.mode === "erase") {
+    } else if (drag.mode === "marquee") {
+      marquee = { a: drag.a, b: p };
+      render2();
+    } else if (drag.mode === "paint") {
       drag.moved = true;
-      paintAt2(p, drag.mode === "erase");
+      paintAt2(p, false);
+    } else if (drag.mode === "erase") {
+      if (eraseLine2(drag.last, p)) lazyPush(drag);
+      drag.last = p;
+      eraserMark = p;
+      render2();
+    } else if (drag.mode === "door") {
+      if (!drag.moved && dist(p, drag.p0) < 0.3) return;
+      drag.moved = true;
+      doorSpan2(drag, p);
+      syncSelBar2();
+      render2();
+    } else if (drag.mode === "featEnd") {
+      const f = drag.f, [e1, e2] = featEnds(f), fixed = drag.which === 1 ? e2 : e1, a = (f.a || 0) * Math.PI / 180, sg = drag.which === 1 ? -1 : 1;
+      const len = ((p.x - fixed.x) * Math.cos(a) + (p.y - fixed.y) * Math.sin(a)) * sg, w = Math.max(0.5, r2(len));
+      if (w === f.w) return;
+      lazyPush(drag);
+      f.w = w;
+      f.x = r6(fixed.x + sg * Math.cos(a) * w / 2);
+      f.y = r6(fixed.y + sg * Math.sin(a) * w / 2);
+      syncSelBar2();
+      render2();
+    } else if (drag.mode === "rectEdit") {
+      const d = drag, r = d.r, o = d.o;
+      if (!d.pushed && dist(p, d.p0) < 0.2) return;
+      lazyPush(d);
+      const b0 = rectBox(r), c0 = { x: (b0.x1 + b0.x2) / 2, y: (b0.y1 + b0.y2) / 2 };
+      if (d.h === "move") {
+        const dx = r2(p.x - d.p0.x), dy = r2(p.y - d.p0.y);
+        r.x1 = o.x1 + dx;
+        r.x2 = o.x2 + dx;
+        r.y1 = o.y1 + dy;
+        r.y2 = o.y2 + dy;
+      } else {
+        const q = snapOn2(p, (w) => w.rid === r.id);
+        for (const k of ["x1", "x2", "y1", "y2"]) if (d.h.includes(k)) r[k] = k[0] === "x" ? q.x : q.y;
+        snapMark = q.kind === "grid" ? null : marked(q);
+      }
+      const b1 = rectBox(r), c1 = { x: (b1.x1 + b1.x2) / 2, y: (b1.y1 + b1.y2) / 2 };
+      for (const x of P().rooms) if (x.rid === r.id) {
+        x.x = r6(x.x + c1.x - c0.x);
+        x.y = r6(x.y + c1.y - c0.y);
+      }
+      rebuildRects2();
+      render2();
+    } else if (drag.mode === "gmove") {
+      const d = drag;
+      if (!d.moved && dist(p, d.p0) < 0.2) return;
+      if (!d.moved) lazyPush(d);
+      d.moved = true;
+      const dx = r2(p.x - d.p0.x), dy = r2(p.y - d.p0.y);
+      d.objs.forEach((o, k) => {
+        const og = d.orig[k];
+        for (const [kx, ky] of PKEYS) if (og[kx] != null) {
+          o[kx] = og[kx] + dx;
+          o[ky] = og[ky] + dy;
+        }
+      });
+      rebuildRects2();
+      render2();
     } else if (drag.mode === "move") {
       if (!drag.moved) {
         undoStack.push(drag.snap);
         redoStack = [];
         syncUndo();
+        drag.pushed = true;
       }
       drag.moved = true;
       const q = { x: Math.round((p.x + drag.dx) * 4) / 4, y: Math.round((p.y + drag.dy) * 4) / 4 }, ws = drag.kind === "feature" && ONWALL.has(drag.o.kind) ? wallSnap2(q) : null;
@@ -1768,12 +2451,13 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
           w.cx = 2 * t.x - lin.x;
           w.cy = 2 * t.y - lin.y;
         }
+        snapMark = null;
       } else {
         const other = drag.which === 1 ? { x: w.x2, y: w.y2 } : { x: w.x1, y: w.y1 };
-        let q = snapPt2(p, (e2) => e2.x === w["x" + drag.which] && e2.y === w["y" + drag.which]);
-        if (w.cx == null) q = angleSnap2(other, q);
+        const q = w.cx == null ? wallEnd2(other, p, null, false, (x) => x === w) : snapOn2(p, (x) => x === w);
         w["x" + drag.which] = q.x;
         w["y" + drag.which] = q.y;
+        snapMark = marked(q);
       }
       render2();
     }
@@ -1794,9 +2478,10 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     if (e.target.closest("input,textarea,select")) return;
     if ((e.key === "Delete" || e.key === "Backspace") && sel) {
       snapshot();
-      const pg = P();
-      for (const k of ["walls", "rooms", "samples", "features"]) pg[k] = pg[k].filter((x) => x !== sel.o);
+      for (const i of sel.kind === "group" ? sel.items : [sel]) removeItem2(i);
+      rebuildRects2();
       sel = null;
+      syncSelBar2();
       save();
       renderAll2();
     }
@@ -1848,6 +2533,16 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     mats2();
   };
   $("#sDone").onclick = closeSheet2;
+  let locBefore = "";
+  $("#sLocSame").onchange = () => {
+    const L = S.lastSampleInfo;
+    if (!L) return;
+    if ($("#sLocSame").checked) {
+      locBefore = $("#sLoc").value;
+      $("#sLoc").value = L.location;
+    } else $("#sLoc").value = locBefore === L.location ? "" : locBefore;
+    $("#sLoc").dispatchEvent(new Event("input", { bubbles: true }));
+  };
   $("#sSame").onclick = () => {
     const L = S.lastSampleInfo;
     if (!L || !cur) return;
@@ -1914,18 +2609,90 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     snapshot();
     fn(sel.o);
     save();
+    syncSelBar2();
     render2();
   };
   $("#fRot").onclick = () => editFeat((f) => f.a = ((f.a || 0) + (f.kind === "north" ? 45 : 90)) % 360);
   $("#fFlip").onclick = () => editFeat((f) => f.flip = !f.flip);
+  $("#fSwing").onclick = () => editFeat((f) => f.swing = !f.swing);
+  $("#fDone").onclick = () => {
+    sel = null;
+    syncSelBar2();
+    render2();
+  };
+  $("#rName").onclick = () => {
+    if ((sel == null ? void 0 : sel.kind) !== "rect") return;
+    const r = sel.o, lab = P().rooms.find((x) => x.rid === r.id);
+    ask2("Room name", lab ? lab.name : "", "Leave blank to remove the name.", (v) => {
+      snapshot();
+      const pg = P();
+      if (!v) pg.rooms = pg.rooms.filter((x) => x !== lab);
+      else if (lab) lab.name = v;
+      else pg.rooms.push({ id: uid(), rid: r.id, x: r6((r.x1 + r.x2) / 2), y: r6((r.y1 + r.y2) / 2), name: v });
+      save();
+      render2();
+    });
+  };
+  $("#rUngroup").onclick = () => {
+    if ((sel == null ? void 0 : sel.kind) !== "rect") return;
+    snapshot();
+    detachRect2(sel.o);
+    sel = null;
+    save();
+    syncSelBar2();
+    render2();
+    hint2("Now four separate walls. Tap a wall to drag its ends.");
+  };
+  const editGroup = (fn) => {
+    if ((sel == null ? void 0 : sel.kind) !== "group") return;
+    snapshot();
+    fn();
+    save();
+    syncSelBar2();
+    renderAll2();
+  };
+  $("#gRot").onclick = () => editGroup(groupRotate2);
+  $("#gDup").onclick = () => editGroup(groupDuplicate2);
+  $("#gDel").onclick = () => editGroup(() => {
+    for (const i of sel.items) removeItem2(i);
+    rebuildRects2();
+    sel = null;
+    hint2("Deleted. Undo brings it back.");
+  });
+  $("#gDone").onclick = () => {
+    sel = null;
+    syncSelBar2();
+    render2();
+  };
+  $("#eraseR").oninput = () => {
+    eraseR = +$("#eraseR").value;
+    try {
+      localStorage.setItem("erms-field-eraser", eraseR);
+    } catch (_) {
+    }
+    syncSelBar2();
+  };
   const step = (f) => f.w < 3 ? 0.2 : 0.5;
   $("#fWider").onclick = () => editFeat((f) => f.w = Math.min(20, Math.round((f.w + step(f)) * 10) / 10));
   $("#fNarrow").onclick = () => editFeat((f) => f.w = Math.max(0.4, Math.round((f.w - step(f)) * 10) / 10));
-  $("#fDel").onclick = () => editFeat((f) => {
-    P().features = P().features.filter((x) => x !== f);
-    sel = null;
-    syncSelBar2();
-  });
+  $("#fDel").onclick = () => {
+    if ((sel == null ? void 0 : sel.kind) === "rect") {
+      snapshot();
+      removeItem2(sel);
+      rebuildRects2();
+      sel = null;
+      save();
+      syncSelBar2();
+      render2();
+      hint2("Rectangle room deleted. Undo brings it back.");
+      return;
+    }
+    editFeat((f) => {
+      P().features = P().features.filter((x) => x !== f);
+      sel = null;
+      syncSelBar2();
+    });
+  };
   let photoFor = null, idb = null, siteMode = false;
   const db = () => idb || (idb = new Promise((ok, no) => {
     try {
@@ -2781,9 +3548,10 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       doc.setFont("helvetica", "normal");
     };
     head();
-    const rows = cocRows(), rh = 15, sigH = 120;
+    const rows = cocRows(), rh = 15, sigH = 132;
     for (const { s, pg } of rows) {
-      if (y + 3 * rh > H - M - 20) {
+      if (y + 3 * rh > H - M - sigH - 8) {
+        sigBlock();
         doc.addPage();
         y = M;
         head();
@@ -2807,48 +3575,67 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     doc.setFontSize(9);
     doc.text(`Total samples: ${rows.length}`, R, y + 12, { align: "right" });
     y += 22;
-    if (y + sigH > H - M) {
+    if (K.terms) {
+      const t = doc.splitTextToSize(K.terms, R - M);
+      if (y + t.length * 9 > H - M - sigH - 8) {
+        sigBlock();
+        doc.addPage();
+        y = M;
+      }
+      doc.setFontSize(7.5);
+      doc.text(t, M, y + 6);
+      y += t.length * 9 + 8;
+    }
+    if (y > H - M - sigH - 8) {
+      sigBlock();
       doc.addPage();
       y = M;
     }
-    bar("Chain of Custody");
-    const half = (R - M) / 2;
-    const sigRow = (yy, label, name, when, img) => {
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
-      doc.text(label, M + 4, yy + 11);
-      doc.text("Received By:", M + half + 4, yy + 11);
+    sigBlock();
+    const n = doc.getNumberOfPages ? doc.getNumberOfPages() : 1;
+    if (n > 1 && doc.setPage) for (let i = 1; i <= n; i++) {
+      doc.setPage(i);
       doc.setFont("helvetica", "normal");
-      doc.setDrawColor(120);
-      for (const x0 of [M, M + half]) {
-        doc.line(x0 + 4, yy + 36, x0 + half - 100, yy + 36);
-        doc.line(x0 + half - 92, yy + 36, x0 + half - 6, yy + 36);
-        doc.setFontSize(7.5);
-        doc.text("Signature / print name", x0 + 4, yy + 45);
-        doc.text("Date / time", x0 + half - 92, yy + 45);
-      }
-      if (img) doc.addImage(img, "PNG", M + 4, yy + 12, 80, 24);
-      if (name) {
-        const room = half - 196;
-        let fs = 9;
-        doc.setFontSize(fs);
-        while (fs > 6.5 && doc.getTextWidth && doc.getTextWidth(name) > room) doc.setFontSize(fs -= 0.5);
-        const ln = doc.splitTextToSize(name, room).slice(0, 2);
-        ln.forEach((t, i) => doc.text(t, M + 90, yy + 33 - (ln.length - 1 - i) * (fs + 1)));
-      }
-      doc.setFontSize(9);
-      if (when) doc.text(when, M + half - 90, yy + 33);
-    };
-    y += 4;
-    sigRow(y, "Relinquished By:", signerOf(c), c.sig ? c.sigAt : "", c.sig || null);
-    y += 52;
-    sigRow(y, "Relinquished By:", "", "", null);
-    y += 54;
-    if (K.terms) {
       doc.setFontSize(7.5);
-      doc.text(doc.splitTextToSize(K.terms, R - M), M, Math.min(y + 6, H - M));
+      doc.text(`Page ${i} of ${n}`, R, H - 14, { align: "right" });
     }
     return doc;
+    function sigBlock() {
+      y = H - M - sigH;
+      bar("Chain of Custody");
+      const half = (R - M) / 2;
+      const sigRow = (yy, label, name, when, img) => {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        doc.text(label, M + 4, yy + 11);
+        doc.text("Received By:", M + half + 4, yy + 11);
+        doc.setFont("helvetica", "normal");
+        doc.setDrawColor(120);
+        for (const x0 of [M, M + half]) {
+          doc.line(x0 + 4, yy + 36, x0 + half - 100, yy + 36);
+          doc.line(x0 + half - 92, yy + 36, x0 + half - 6, yy + 36);
+          doc.setFontSize(7.5);
+          doc.text("Signature / print name", x0 + 4, yy + 45);
+          doc.text("Date / time", x0 + half - 92, yy + 45);
+        }
+        if (img) doc.addImage(img, "PNG", M + 4, yy + 12, 80, 24);
+        if (name) {
+          const room = half - 196;
+          let fs = 9;
+          doc.setFontSize(fs);
+          while (fs > 6.5 && doc.getTextWidth && doc.getTextWidth(name) > room) doc.setFontSize(fs -= 0.5);
+          const ln = doc.splitTextToSize(name, room).slice(0, 2);
+          ln.forEach((t, i) => doc.text(t, M + 90, yy + 33 - (ln.length - 1 - i) * (fs + 1)));
+        }
+        doc.setFontSize(9);
+        if (when) doc.text(when, M + half - 90, yy + 33);
+      };
+      y += 4;
+      sigRow(y, "Relinquished By:", signerOf(c), c.sig ? c.sigAt : "", c.sig || null);
+      y += 52;
+      sigRow(y, "Relinquished By:", "", "", null);
+      y += 54;
+    }
   }
   $("#cocPdf").onclick = async () => {
     const b = $("#cocPdf");
@@ -3471,7 +4258,11 @@ ${c.tech || K.name}`;
           return false;
         }
       }
-      const samples = allSamples().map(({ s, pg }) => ({
+      const pagesNow = JSON.parse(JSON.stringify(S.pages));
+      const samples = pagesNow.flatMap((pg) => pg.samples.map((s) => ({ s, pg }))).sort((a, b) => {
+        const x = numVal(a.s.num), y = numVal(b.s.num);
+        return x != null && y != null ? x - y : String(a.s.num).localeCompare(String(b.s.num), void 0, { numeric: true });
+      }).map(({ s, pg }) => ({
         num: s.num,
         type: s.type,
         material: s.material,
@@ -3512,7 +4303,7 @@ ${c.tech || K.name}`;
           legend: S.legend.filter((l) => l.label).map((l) => ({ color: l.color, label: l.label })),
           app: "ERMS Field",
           sent_at: (/* @__PURE__ */ new Date()).toISOString(),
-          diagram: { v: 1, pages: S.pages, legend: S.legend, coc: { tat: (_l = S.coc) == null ? void 0 : _l.tat, an: (_m = S.coc) == null ? void 0 : _m.an, instr: (_n = S.coc) == null ? void 0 : _n.instr, labNo: (_o = S.coc) == null ? void 0 : _o.labNo } }
+          diagram: { v: 1, pages: pagesNow, legend: S.legend, coc: { tat: (_l = S.coc) == null ? void 0 : _l.tat, an: (_m = S.coc) == null ? void 0 : _m.an, instr: (_n = S.coc) == null ? void 0 : _n.instr, labNo: (_o = S.coc) == null ? void 0 : _o.labNo } }
         }
       };
       const saved = await sbFetch("/rest/v1/field_jobs?on_conflict=company_id,device_job_id", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify(row) });
@@ -3543,11 +4334,13 @@ ${c.tech || K.name}`;
       }
       paths.data = { ...row.data, reports: byReport };
       const done = await sbFetch(`/rest/v1/field_jobs?id=eq.${id}`, { method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(paths) });
-      S.sync = { at: started, id, err: "", srvAt: ((_q = done == null ? void 0 : done[0]) == null ? void 0 : _q.updated_at) || ((_r = saved == null ? void 0 : saved[0]) == null ? void 0 : _r.updated_at) || "" };
+      const changedDuring = (S.dirtyAt || 0) > started;
+      S.sync = { at: started, id, err: "", n: samples.length, srvAt: ((_q = done == null ? void 0 : done[0]) == null ? void 0 : _q.updated_at) || ((_r = saved == null ? void 0 : saved[0]) == null ? void 0 : _r.updated_at) || "" };
       save();
-      S.dirtyAt = started;
+      S.dirtyAt = changedDuring ? Date.now() : started;
       persistNow2();
       stashJob2();
+      if (changedDuring) setTimeout(() => autoSend(), 1500);
       const loose = S.pages.filter((p) => drawn(p) && !(p.reports || []).length).map((p) => p.name);
       if (!quiet) hint2(loose.length ? `Sent to ERMS. No report is ticked for ${loose.join(", ")}: tap "Report: choose" so it only goes to the right report.` : "Sent to ERMS. Each page shows up only in the reports ticked for it.");
       syncLine2();
