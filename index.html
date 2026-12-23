@@ -210,7 +210,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <div id="repList" class="replist"></div>
     <p class="note">This page's diagram, its samples and their photos only show up in the reports ticked here.</p>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 16 (Dec 23, 2026)</p>
+    <p class="note">ERMS Field version 17 (Dec 23, 2026)</p>
   </div>
 </aside>
 </main>
@@ -4401,6 +4401,22 @@ ${c.tech || K.name}`;
     if (document.visibilityState === "hidden") autoSend();
   });
   setInterval(autoSend, 5 * 60 * 1e3);
+  let fieldDev = "";
+  try {
+    fieldDev = localStorage.getItem("erms-field-device") || "";
+    if (!fieldDev) {
+      fieldDev = uid() + uid();
+      localStorage.setItem("erms-field-device", fieldDev);
+    }
+  } catch (_) {
+  }
+  const logUse = () => {
+    if (IN_CLAUDE || !auth || !navigator.onLine) return;
+    sbFetch("/rest/v1/rpc/log_signin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ p_app: "field", p_device: fieldDev, p_computer: "iPad" }) }).catch(() => {
+    });
+  };
+  setTimeout(logUse, 4e3);
+  setInterval(logUse, 60 * 60 * 1e3);
   if ((_e = S.sync) == null ? void 0 : _e.busy) {
     S.sync.busy = false;
   }
