@@ -69,9 +69,11 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
 #cv{width:100%;height:100%;display:block;touch-action:none}
 #hint{position:absolute;left:12px;bottom:12px;right:12px;pointer-events:none;display:flex;justify-content:center}
 #hint span{background:rgba(20,32,26,.86);color:#fff;font-size:14px;padding:7px 12px;border-radius:999px;max-width:100%}
-#featBar,#selBar,#grpBar,#eraseBar{position:absolute;left:10px;top:10px;right:64px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#selBar,#grpBar,#eraseBar{top:auto;bottom:max(64px,calc(env(safe-area-inset-bottom) + 56px))}
-#selBar[hidden],#grpBar[hidden],#eraseBar[hidden]{display:none}
+#featBar,#selBar,#grpBar,#eraseBar,#paintBar{position:absolute;left:10px;top:10px;right:64px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#selBar,#grpBar,#eraseBar,#paintBar{top:auto;bottom:max(64px,calc(env(safe-area-inset-bottom) + 56px))}
+#selBar[hidden],#grpBar[hidden],#eraseBar[hidden],#paintBar[hidden]{display:none}
+#paintBar{background:#fff;border:1px solid #cfd8d2;border-radius:10px;padding:6px 12px;right:auto}
+#fillMode.on{background:#2f9e44;color:#fff;border-color:#2f9e44}
 #eraseBar{background:#fff;border:1px solid #cfd8d2;border-radius:10px;padding:6px 12px;right:auto}
 #featBar button,#selBar .btn,#grpBar .btn{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #cfd8d2;background:#fff;color:#14201a;font-size:14px}
 #featBar button.on{background:#2f9e44;border-color:#2f9e44;color:#fff;font-weight:600}
@@ -88,8 +90,9 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
   </svg>
   <div id="zoomBox"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit drawing" style="font-size:13px">Fit</button></div>
   <div id="featBar" hidden></div>
-  <div id="selBar" hidden><button class="btn" id="fRot">Rotate 90°</button><button class="btn" id="fFlip">Flip hinge</button><button class="btn" id="fSwing">Flip swing</button><button class="btn" id="fNarrow">Width −</button><b id="fW" style="min-width:48px;text-align:center"></b><button class="btn" id="fWider">Width +</button><button class="btn" id="rName">Name</button><button class="btn" id="rUngroup">Edit walls one by one</button><button class="btn del" id="fDel">Delete</button><button class="btn" id="fDone">Done</button></div>
+  <div id="selBar" hidden><button class="btn" id="fRot">Rotate 90°</button><button class="btn" id="fFlip">Flip hinge</button><button class="btn" id="fSwing">Flip swing</button><button class="btn" id="fNarrow">Width −</button><b id="fW" style="min-width:48px;text-align:center"></b><button class="btn" id="fWider">Width +</button><button class="btn" id="fShort">Length −</button><b id="fL" style="min-width:48px;text-align:center"></b><button class="btn" id="fLong">Length +</button><button class="btn" id="rName">Name</button><button class="btn" id="rUngroup">Edit walls one by one</button><button class="btn del" id="fDel">Delete</button><button class="btn" id="fDone">Done</button></div>
   <div id="grpBar" hidden><b id="gN"></b><button class="btn" id="gRot">Rotate 90°</button><button class="btn" id="gDup">Duplicate</button><button class="btn del" id="gDel">Delete</button><button class="btn" id="gDone">Done</button></div>
+  <div id="paintBar" hidden><span>Brush</span><input type="range" id="brushR" min="1" max="8" step="1" style="width:140px"><b id="brushRT"></b><button class="btn" id="fillMode" type="button">Fill room</button></div>
   <div id="eraseBar" hidden><span>Eraser size</span><input type="range" id="eraseR" min="0.25" max="3" step="0.25" style="width:150px"><b id="eraseRT"></b></div>
   <div id="hint"><span id="hintT"></span></div>
 </section>
@@ -176,7 +179,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
   </div>
   <div class="pbody" id="tab-setup" hidden>
     <h3>Job</h3>
-    <p class="note" id="jobRep"></p>
+    <p class="note" id="jobRep"></p><button class="btn" id="jobDetails" type="button" hidden>Job details (client, address, report)</button>
     <button class="btn full" id="newJob" type="button">Start a new job</button>
     <button class="btn full" id="reuseBtn" type="button">Copy a diagram from another report</button>
     <button class="btn full" id="verBtn" type="button">Older versions of this job</button>
@@ -209,7 +212,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <div id="repList" class="replist"></div>
     <p class="note">This page's diagram, its samples and their photos only show up in the reports ticked here.</p>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 17 (Dec 23, 2026)</p>
+    <p class="note">ERMS Field version 18 (Dec 24, 2026)</p>
   </div>
 </aside>
 </main>
@@ -244,7 +247,7 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 #photoAsk .card{border-radius:18px;max-width:420px}
 #dlg{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:30;padding:16px}
 #dlg[hidden]{display:none}
-#resume{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:35;padding:16px}
+#resume{position:fixed;top:0;right:0;bottom:0;left:0;background:#e9efea;display:grid;place-items:center;z-index:35;padding:16px}
 #resume[hidden]{display:none}
 #resume .card{border-radius:18px;max-width:440px}
 #resume .btn{margin-top:8px}
@@ -312,6 +315,7 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
 </style>
 <div id="jobs" hidden><div class="card" role="dialog" aria-label="Jobs from ERMS">
   <h2 style="margin:0" id="jTitle">Jobs from ERMS</h2>
+  <button class="btn pri full" id="jBlank" type="button">Blank project (add the client and address later)</button>
   <button class="btn full" id="jManual" type="button">New job that isn't on the schedule</button>
   <div class="row"><button class="btn" id="jPrev" aria-label="Previous day">‹</button><input id="jDate" class="inp" type="date" style="flex:1"><button class="btn" id="jNext" aria-label="Next day">›</button><button class="btn" id="jToday">Today</button></div>
   <div style="overflow-y:auto;display:grid;gap:8px;align-content:start;min-height:120px"><div id="jobList" style="overflow:visible"></div><div id="jSaved"></div></div>
@@ -334,7 +338,7 @@ textarea.inp{height:76px;padding:8px 10px;resize:vertical}
   <h2 id="rdT" style="margin-top:0">PDF ready</h2><p class="note" id="rdN"></p>
   <div class="acts"><button class="btn" id="rdC">Close</button><span style="display:flex;gap:8px"><button class="btn" id="rdDl">Download</button><button class="btn pri" id="rdGo">Share</button></span></div></div></div>
 <div id="pick" hidden><div class="card"><h2 id="pkT"></h2><p class="note" id="pkN"></p><div id="pkList" class="picklist"></div><button class="btn full" id="pkC" type="button">Cancel</button></div></div>
-<div id="manJob" hidden><div class="card"><h2>New job</h2>
+<div id="manJob" hidden><div class="card"><h2 id="mjT">New job</h2>
   <label class="fld"><span>Client</span><input id="mjClient" class="inp" placeholder="e.g. Amber Tyson or 5M Contracting" autocomplete="off"></label>
   <label class="fld"><span>Project address</span><input id="mjAddr" class="inp" placeholder="Street address" autocomplete="off"></label>
   <label class="fld"><span>City, state ZIP</span><input id="mjCsz" class="inp" placeholder="e.g. Long Beach, CA 90803" autocomplete="off"></label>
@@ -367,23 +371,34 @@ const autoFri = (m) => { for (const [f, rx] of FRI) if (rx.test(m || "")) return
 
 // ------------------------------------------------------------------ features (doors, windows, stairs, fixtures)
 const FEATS = { north: ["North arrow", 2.4], door: ["Door", 3], dbldoor: ["Double door", 5], window: ["Window", 3], stairs: ["Stairs", 3], column: ["Column", 0.8],
-  wh: ["Water heater", 1.4], ep: ["Electrical panel", 1.2], hvac: ["HVAC unit", 2], wc: ["Toilet", 1.2], sink: ["Sink", 1.2], tub: ["Tub / shower", 2.6], fp: ["Fireplace", 2] };
+  wh: ["Water heater", 1.4], ep: ["Electrical panel", 1.2], hvac: ["HVAC unit", 2], wc: ["Toilet", 1.2], sink: ["Sink", 1.2], tub: ["Tub / shower", 2.6], fp: ["Fireplace", 2],
+  rollup: ["Roll-up door", 8], ladder: ["Ladder", 1.5] };
 const WIDE = new Set(["tub", "fp", "ep"]);   // drawn as rectangles (wider than deep)
-const ONWALL = new Set(["door", "dbldoor", "window"]);
+const ONWALL = new Set(["door", "dbldoor", "window", "rollup"]);
+const INWARD = new Set(["door", "dbldoor", "rollup"]);   // drawn into the room from the wall line (length = how far)
+// A feature's length (its depth, across its width). Until someone sets it, a door's swing matches its width.
+function featLen(f) { if (f.len != null) return f.len;
+  switch (f.kind) { case "door": return f.w; case "dbldoor": return f.w / 2; case "window": return 0.36; case "rollup": return 0.8;
+    case "stairs": return 7; case "ladder": return 4; default: return WIDE.has(f.kind) ? f.w / 2 : f.w; } }
 const SHORT = { column: "COL", wh: "WH", ep: "EP", hvac: "HVAC", wc: "WC", sink: "SINK", tub: "TUB", fp: "FP" };
 function featSVG(f) {
   const w = f.w, h = w / 2, st = 'fill="none" stroke="#1d2a22" stroke-width=".08"', sx = f.flip ? -1 : 1, sy = f.swing ? -1 : 1;
   let g = "";
-  if (f.kind === "door") g = `<rect x="${-h}" y="-.16" width="${w}" height=".32" fill="#fff"/><path d="M${-h} 0V${-w}" ${st}/><path d="M${-h} ${-w}A${w} ${w} 0 0 1 ${h} 0" ${st} stroke-dasharray=".2 .12"/>`;
-  else if (f.kind === "dbldoor") g = `<rect x="${-h}" y="-.16" width="${w}" height=".32" fill="#fff"/><path d="M${-h} 0V${-h}M${h} 0V${-h}" ${st}/><path d="M${-h} ${-h}A${h} ${h} 0 0 1 0 0A${h} ${h} 0 0 1 ${h} ${-h}" ${st} stroke-dasharray=".2 .12"/>`;
-  else if (f.kind === "window") g = `<rect x="${-h}" y="-.18" width="${w}" height=".36" fill="#fff" stroke="#1d2a22" stroke-width=".06"/><path d="M${-h} 0H${h}" ${st}/>`;
-  else if (f.kind === "stairs") { const L = f.len || 7; g = `<rect x="${-h}" y="${-L / 2}" width="${w}" height="${L}" fill="#fff" stroke="#1d2a22" stroke-width=".08"/>`;
+  const L = featLen(f);
+  if (f.kind === "door") g = `<rect x="${-h}" y="-.16" width="${w}" height=".32" fill="#fff"/><path d="M${-h} 0V${-L}" ${st}/><path d="M${-h} ${-L}A${w} ${L} 0 0 1 ${h} 0" ${st} stroke-dasharray=".2 .12"/>`;
+  else if (f.kind === "dbldoor") g = `<rect x="${-h}" y="-.16" width="${w}" height=".32" fill="#fff"/><path d="M${-h} 0V${-L}M${h} 0V${-L}" ${st}/><path d="M${-h} ${-L}A${h} ${L} 0 0 1 0 0A${h} ${L} 0 0 1 ${h} ${-L}" ${st} stroke-dasharray=".2 .12"/>`;
+  else if (f.kind === "window") g = `<rect x="${-h}" y="${-L / 2}" width="${w}" height="${L}" fill="#fff" stroke="#1d2a22" stroke-width=".06"/><path d="M${-h} 0H${h}" ${st}/>`;
+  else if (f.kind === "rollup") g = `<rect x="${-h}" y="-.16" width="${w}" height=".32" fill="#fff"/><rect x="${-h}" y="${-L}" width="${w}" height="${L}" ${st} stroke-dasharray=".25 .15"/>`
+      + `<path d="M${-h} 0H${h}" ${st}/><text x="0" y="${-L / 2}" font-size="${Math.max(0.3, Math.min(L * 0.55, w / 3.2))}" text-anchor="middle" dominant-baseline="middle" fill="#1d2a22" font-weight="700">R/U</text>`;
+  else if (f.kind === "ladder") { g = `<path d="M${-h} ${-L / 2}V${L / 2}M${h} ${-L / 2}V${L / 2}" fill="none" stroke="#1d2a22" stroke-width=".1"/>`;
+    for (let y = -L / 2 + 0.3; y < L / 2; y += 0.6) g += `<path d="M${-h} ${y}H${h}" fill="none" stroke="#1d2a22" stroke-width=".07"/>`; }
+  else if (f.kind === "stairs") { g = `<rect x="${-h}" y="${-L / 2}" width="${w}" height="${L}" fill="#fff" stroke="#1d2a22" stroke-width=".08"/>`;
     for (let y = -L / 2 + 0.8; y < L / 2; y += 0.8) g += `<path d="M${-h} ${y}H${h}" fill="none" stroke="#1d2a22" stroke-width=".04"/>`;
     g += `<path d="M0 ${L / 2 - 0.4}V${-L / 2 + 0.5}M-.35 ${-L / 2 + 0.95}L0 ${-L / 2 + 0.5}L.35 ${-L / 2 + 0.95}" ${st}/>`; }
   else if (f.kind === "north") { const r = w / 2;
     g = `<circle r="${r}" fill="#fff" stroke="#1d2a22" stroke-width=".06"/><path d="M0 ${-r * 0.85}L${r * 0.32} ${r * 0.55}L0 ${r * 0.3}Z" fill="#1d2a22"/><path d="M0 ${-r * 0.85}L${-r * 0.32} ${r * 0.55}L0 ${r * 0.3}Z" fill="#fff" stroke="#1d2a22" stroke-width=".05"/>`
       + `<text x="0" y="${-r - 0.35}" font-size="${r * 0.55}" text-anchor="middle" dominant-baseline="middle" fill="#1d2a22" font-weight="800">N</text>`; }
-  else { const bw = w, bh = WIDE.has(f.kind) ? w / 2 : w, r = f.kind === "column" ? 0 : Math.min(bw, bh) * 0.15;
+  else { const bw = w, bh = L, r = f.kind === "column" ? 0 : Math.min(bw, bh) * 0.15;
     g = `<rect x="${-bw / 2}" y="${-bh / 2}" width="${bw}" height="${bh}" rx="${r}" fill="${f.kind === "column" ? "#1d2a22" : "#f1f3f5"}" stroke="#1d2a22" stroke-width=".06"/>`
       + (f.kind === "column" ? "" : `<text x="0" y=".03" font-size="${Math.min(bh * 0.42, bw / (SHORT[f.kind].length * 0.62))}" text-anchor="middle" dominant-baseline="middle" fill="#1d2a22" font-weight="700">${SHORT[f.kind]}</text>`); }
   return `<g transform="translate(${f.x} ${f.y}) rotate(${f.a || 0}) scale(${sx} ${sy})">${g}</g>`;
@@ -501,11 +516,11 @@ const TOOLS = [["select", "Select"], ["wall", "Wall"], ["rect", "Rectangle"], ["
 const HINTS = { select: "Tap to select. Drag across empty space to select a group, then drag it to move. Tap a rectangle room to resize it. Tap a door to rotate, flip or resize it.",
   wall: "Drag to draw a wall. It snaps onto other walls and squares up with them. Hold still to draw freely.",
   rect: "Drag from one corner to the opposite corner to draw a room's four walls. Tap it later with Select to resize or move it.",
-  del: "Tap a wall, room, door, sample or label to delete the whole thing.", curve: "Drag to draw a wall, then drag its middle dot to bend it.",
+  del: "Tap a wall, door, sample or label to delete it. A rectangle loses just the wall you tap; to delete the whole rectangle, tap it with Select and use Delete.", curve: "Drag to draw a wall, then drag its middle dot to bend it.",
   room: "Tap inside a room to name it. Samples placed nearby get that location.", sample: "Tap where the sample was taken.",
   xrf: "Tap each spot in the order you shoot it with the XRF, then mark it Positive or Negative.",
-  feature: "Pick a feature above. Doors and windows: press on the wall where it starts and drag to where it ends. Others: tap to place.",
-  paint: "Tap or drag over grid squares to color them. Pick the color in the Legend.", erase: "Drag over walls or colored squares to rub out just that part. Set the size below. To remove a whole item, use Delete.",
+  feature: "Pick a feature above. Doors, roll-up doors and windows: press on the wall where it starts and drag to where it ends. Others: tap to place. Then drag the blue dots for width and the green dot for length.",
+  paint: "Drag over grid squares to color them; set the brush size below, or tap Fill room and tap inside a room. Pick the color in the Legend.", erase: "Drag over walls or colored squares to rub out just that part. Set the size below. To remove a whole item, use Delete.",
   pan: "Drag to move around. Pinch with two fingers to zoom." };
 $("#tools").innerHTML = TOOLS.map(([k, l]) => `<button class="tool" data-tool="${k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${l}</button>`).join("") + '<div class="tsep"></div>';
 $("#tools").onclick = (e) => { const b = e.target.closest("[data-tool]"); if (b) setTool(b.dataset.tool); };
@@ -597,7 +612,7 @@ function overlaySVG(k) {   // on-screen only: previews, snap dot, handles and se
       ...[[b.x1, b.y1], [b.x2, b.y1], [b.x2, b.y2], [b.x1, b.y2], [mx, b.y1], [b.x2, my], [mx, b.y2], [b.x1, my]].map(([x, y]) => H(x, y)),
       `<circle cx="${mx}" cy="${my}" r="${hr * 1.3}" fill="#1c7ed6"/><path d="M${mx - hr * 0.8} ${my}H${mx + hr * 0.8}M${mx} ${my - hr * 0.8}V${my + hr * 0.8}" stroke="#fff" stroke-width="${2.5 * k}"/>`,
       `<text x="${mx}" y="${b.y1 - 0.5}" font-size="${Math.max(0.5, 13 * k)}" text-anchor="middle" fill="#1c7ed6" font-weight="700">${ft(b.x2 - b.x1)} × ${ft(b.y2 - b.y1)} ft</text>`); }
-  if (sel?.kind === "feature" && ONWALL.has(sel.o.kind) && (tool === "select" || tool === "feature")) for (const e of featEnds(sel.o)) o.push(H(e.x, e.y));
+  if (sel?.kind === "feature" && (tool === "select" || tool === "feature")) for (const e of featHandles(sel.o)) o.push(H(e.x, e.y, e.k === "l" ? "#d3f9d8" : "#fff"));
   if (sel?.kind === "group") { for (const i of sel.items) {
       if (i.kind === "wall") o.push(`<path d="${wallPath(i.o)}" fill="none" stroke="#4dabf7" stroke-width=".14"/>`);
       else if (i.kind === "rect") { const b = rectBox(i.o); o.push(`<rect x="${b.x1}" y="${b.y1}" width="${b.x2 - b.x1}" height="${b.y2 - b.y1}" fill="#1c7ed6" fill-opacity=".07" stroke="#4dabf7" stroke-width=".14"/>`); }
@@ -622,6 +637,7 @@ const RX = () => P().rects || (P().rects = []);
 const r2 = (v) => Math.round(v * 2) / 2, r6 = (v) => Math.round(v * 1e6) / 1e6;
 let snapMark = null, rectPrev = null, marquee = null, eraserMark = null;
 let eraseR = +(localStorage.getItem("erms-field-eraser") || 0.5);
+let brushN = +(localStorage.getItem("erms-field-brush") || 1) || 1, fillMode = false;
 function projSeg(w, p) { const dx = w.x2 - w.x1, dy = w.y2 - w.y1, L2 = dx * dx + dy * dy; if (!L2) return null;
   const t = Math.max(0, Math.min(1, ((p.x - w.x1) * dx + (p.y - w.y1) * dy) / L2)); return { t, x: w.x1 + t * dx, y: w.y1 + t * dy }; }
 // Where a point lands: on another wall's end, else anywhere along a wall, else the half-grid.
@@ -687,7 +703,19 @@ function removeItem(i) { const pg = P();
 
 // Doors and windows: their two ends, for drag-resizing.
 const featEnds = (f) => { const a = (f.a || 0) * Math.PI / 180, h = f.w / 2; return [{ x: f.x - Math.cos(a) * h, y: f.y - Math.sin(a) * h }, { x: f.x + Math.cos(a) * h, y: f.y + Math.sin(a) * h }]; };
-function featEnd(f, p, tol) { if (!ONWALL.has(f.kind)) return 0; const [e1, e2] = featEnds(f); return dist(e1, p) < tol ? 1 : dist(e2, p) < tol ? 2 : 0; }
+// Feature-local coordinates: x along its width, y across it (into the room for doors), flips included.
+function featToW(f, lx, ly) { const a = (f.a || 0) * Math.PI / 180, x = lx * (f.flip ? -1 : 1), y = ly * (f.swing ? -1 : 1);
+  return { x: f.x + x * Math.cos(a) - y * Math.sin(a), y: f.y + x * Math.sin(a) + y * Math.cos(a) }; }
+function featToL(f, p) { const a = (f.a || 0) * Math.PI / 180, dx = p.x - f.x, dy = p.y - f.y;
+  return { x: (dx * Math.cos(a) + dy * Math.sin(a)) * (f.flip ? -1 : 1), y: (-dx * Math.sin(a) + dy * Math.cos(a)) * (f.swing ? -1 : 1) }; }
+// Drag handles of a selected feature: blue dots on its width ends (1/2 for wall pieces, "w" otherwise), a green dot for its length.
+function featHandles(f) { if (f.kind === "north") return []; const h = f.w / 2, L = featLen(f), out = [];
+  if (ONWALL.has(f.kind)) { const [e1, e2] = featEnds(f); out.push({ k: 1, ...e1 }, { k: 2, ...e2 }); }
+  else out.push({ k: "w", ...featToW(f, h, 0) }, { k: "w", ...featToW(f, -h, 0) });
+  if (INWARD.has(f.kind)) out.push({ k: "l", ...featToW(f, 0, -L) });
+  else { const y = Math.max(L / 2, Math.min(h, 0.7)); out.push({ k: "l", ...featToW(f, 0, -y) }, { k: "l", ...featToW(f, 0, y) }); }
+  return out; }
+function featEnd(f, p, tol) { for (const hd of featHandles(f)) if (dist(hd, p) < tol) return hd.k; return 0; }
 function wallNear(p, maxd) { let best = null, bd = maxd;
   for (const w of P().walls) { if (w.cx != null) continue; const q = projSeg(w, p); if (!q) continue; const d = dist(q, p);
     if (d < bd) { bd = d; best = { w, t: q.t, L: Math.hypot(w.x2 - w.x1, w.y2 - w.y1), a: Math.atan2(w.y2 - w.y1, w.x2 - w.x1) * 180 / Math.PI }; } }
@@ -767,11 +795,13 @@ svg.addEventListener("pointerdown", (e) => {
   if (tool === "wall" || tool === "curve") { const s = snapOn(p); drag = { mode: "wall", a: { x: s.x, y: s.y }, ref: s.w || null, tx: e.clientX, ty: e.clientY, lp: p };
     preview = { x1: s.x, y1: s.y, x2: s.x, y2: s.y }; snapMark = marked(s); render(); return; }
   if (tool === "rect") { const s = snapOn(p); drag = { mode: "rect", a: { x: s.x, y: s.y } }; rectPrev = { x1: s.x, y1: s.y, x2: s.x, y2: s.y }; snapMark = marked(s); render(); return; }
-  if (tool === "paint") { snapshot(); drag = { mode: "paint", last: null, moved: false, p }; paintAt(p, false); return; }
+  if (tool === "paint" && fillMode) { const r = fillRoom(p); if (!r.ok) { hint(r.why); return; } snapshot(); const pg = P();
+    for (const k of r.cells) pg.cells[k] = S.activeColor; save(); render(); hint(`Filled ${r.cells.length} square${r.cells.length === 1 ? "" : "s"}.`); return; }
+  if (tool === "paint") { snapshot(); drag = { mode: "paint", last: p, moved: false, p }; if (paintAt(p, false)) render(); return; }
   if (tool === "erase") { drag = { mode: "erase", last: p, snap: JSON.stringify(S) }; eraserMark = p; if (eraseAt(p)) lazyPush(drag); render(); return; }
   if (tool === "del") { drag = { mode: "tap", p, sx: e.clientX, sy: e.clientY }; return; }
   if (tool === "feature" || tool === "select") {   // a selected door's end handles work in both tools
-    if (sel?.kind === "feature") { const which = featEnd(sel.o, p, tol); if (which) { drag = { mode: "featEnd", which, f: sel.o, snap: JSON.stringify(S) }; return; } } }
+    if (sel?.kind === "feature") { const which = featEnd(sel.o, p, tol); if (which) { drag = { mode: "featEnd", which, f: sel.o, snap: JSON.stringify(S), w0: sel.o.w, l0: featLen(sel.o), q0: featToL(sel.o, p) }; return; } } }
   if (tool === "feature" && ONWALL.has(featKind)) { const on = wallNear(p, Math.max(1, 24 / sc()));
     if (on) { snapshot(); const f = { id: uid(), kind: featKind, x: 0, y: 0, a: 0, w: FEATS[featKind][1] }; P().features.push(f);
       drag = { mode: "door", on, f, p0: p, moved: false }; doorSpan(drag, p); const q = projSeg(on.w, p);   // until the finger moves, show the standard size
@@ -810,9 +840,14 @@ svg.addEventListener("pointermove", (e) => {
     d.lp = p; wallPreview(d, p); }
   else if (drag.mode === "rect") { const b = snapOn(p); rectPrev = { x1: drag.a.x, y1: drag.a.y, x2: b.x, y2: b.y }; snapMark = marked(b); render(); }
   else if (drag.mode === "marquee") { marquee = { a: drag.a, b: p }; render(); }
-  else if (drag.mode === "paint") { drag.moved = true; paintAt(p, false); }
+  else if (drag.mode === "paint") { drag.moved = true; if (paintLine(drag.last, p)) render(); drag.last = p; }
   else if (drag.mode === "erase") { if (eraseLine(drag.last, p)) lazyPush(drag); drag.last = p; eraserMark = p; render(); }
   else if (drag.mode === "door") { if (!drag.moved && dist(p, drag.p0) < 0.3) return; drag.moved = true; doorSpan(drag, p); syncSelBar(); render(); }
+  else if (drag.mode === "featEnd" && (drag.which === "w" || drag.which === "l")) { const f = drag.f, q = featToL(f, p), q0 = drag.q0;
+    if (drag.which === "w") { const w = Math.max(0.4, Math.round((drag.w0 + 2 * (Math.abs(q.x) - Math.abs(q0.x))) * 4) / 4); if (w === f.w) return; lazyPush(drag); f.w = w; }
+    else { const raw = INWARD.has(f.kind) ? drag.l0 + (q0.y - q.y) : drag.l0 + 2 * (Math.abs(q.y) - Math.abs(q0.y)), L = Math.max(0.2, Math.round(raw * (raw < 1 ? 20 : 4)) / (raw < 1 ? 20 : 4));
+      if (L === featLen(f)) return; lazyPush(drag); f.len = L; }
+    syncSelBar(); render(); }
   else if (drag.mode === "featEnd") { const f = drag.f, [e1, e2] = featEnds(f), fixed = drag.which === 1 ? e2 : e1, a = (f.a || 0) * Math.PI / 180, sg = drag.which === 1 ? -1 : 1;
     const len = ((p.x - fixed.x) * Math.cos(a) + (p.y - fixed.y) * Math.sin(a)) * sg, w = Math.max(0.5, r2(len)); if (w === f.w) return; lazyPush(drag);
     f.w = w; f.x = r6(fixed.x + sg * Math.cos(a) * w / 2); f.y = r6(fixed.y + sg * Math.sin(a) * w / 2); syncSelBar(); render(); }
@@ -867,7 +902,7 @@ function endPtr(e) {
     rebuildRects(); save(); render(); renderSamples(); return; }
   if (d.mode === "erase") { eraserMark = null; if (d.pushed) { rebuildRects(); save(); } render(); return; }
   if (d.mode === "door") { if (!d.moved) { const q = projSeg(d.on.w, d.p0); d.f.x = r6(q.x); d.f.y = r6(q.y); }
-    save(); syncSelBar(); render(); hint("Use the buttons below to flip the swing or hinge, or drag the blue end dots to resize."); return; }
+    save(); syncSelBar(); render(); hint("Use the buttons below to flip or resize it, or drag the blue dots for width and the green dot for length."); return; }
   if (d.mode === "featEnd") { if (d.pushed) save(); render(); return; }
   if (d.mode === "rectEdit") { if (!d.pushed) { if (d.h === "move" && tapped) syncSelBar(); render(); return; }
     const b = rectBox(d.r); Object.assign(d.r, b); if (b.x2 - b.x1 < 0.5 || b.y2 - b.y1 < 0.5) { restore(d.snap); undoStack.pop(); syncUndo(); sel = null; syncSelBar(); hint("A rectangle needs some size."); return; }
@@ -876,7 +911,9 @@ function endPtr(e) {
   if (d.mode === "wallEdit") { if (sel?.o?.rid) { const r = rectOf(sel.o); if (r) detachRect(r); } rebuildRects(); }
   if (["paint", "move", "wallEdit", "bg"].includes(d.mode)) { save(); render(); if (d.mode === "move" && d.o && "num" in d.o) renderSamples(); return; }
   if (d.mode === "tap" && tapped) {
-    if (tool === "del") { const h = hitItem(d.p); if (h) { snapshot(); removeItem(h); rebuildRects(); if (sel && (sel.o === h.o || inGroup(h.o))) sel = null; save(); syncSelBar(); renderAll(); hint(h.kind === "rect" ? "Rectangle room deleted. Undo brings it back." : "Deleted. Undo brings it back."); } return; }
+    if (tool === "del") { const h = hitTest(d.p); if (h) { snapshot();
+        if (h.kind === "wall" && h.o.rid) { const r = rectOf(h.o); if (r) { if (sel && (sel.o === r || inGroup(r))) sel = null; detachRect(r); } }   // just this side; the rest become ordinary walls
+        removeItem(h); rebuildRects(); if (sel && (sel.o === h.o || inGroup(h.o))) sel = null; save(); syncSelBar(); renderAll(); hint("Deleted. Undo brings it back. To delete a whole rectangle, tap it with Select and use Delete."); } return; }
     if (tool === "room") ask("Room name", "", "e.g. Kitchen, Office 2, Hallway", (v) => { if (!v) return; snapshot(); P().rooms.push({ id: uid(), x: Math.round(d.p.x * 2) / 2, y: Math.round(d.p.y * 2) / 2, name: v }); save(); render(); });
     if (tool === "sample") { snapshot(); const type = S.lastType || TYPES[0];
       const s = { id: uid(), x: Math.round(d.p.x * 4) / 4, y: Math.round(d.p.y * 4) / 4, num: type === XRF ? nextXrf() : nextNum(), type, material: "", color: "",
@@ -912,9 +949,40 @@ function bounds(pg) { const xs = [], ys = [];
 function fit() { const b = bounds(P()), r = svg.getBoundingClientRect(); if (!b) { view = { x: 80, y: 60, z: 1 }; render(); return; }
   const z = Math.min(6, Math.max(0.2, Math.min((r.width - 80) / ((b.x1 - b.x0 + 2) * CELL), (r.height - 80) / ((b.y1 - b.y0 + 2) * CELL))));
   view = { z, x: r.width / 2 - ((b.x0 + b.x1) / 2) * CELL * z, y: r.height / 2 - ((b.y0 + b.y1) / 2) * CELL * z }; render(); }
-function paintAt(p, erase) { const i = Math.floor(p.x), j = Math.floor(p.y), key = i + "," + j, pg = P();
-  if (erase) { if (pg.cells[key]) { delete pg.cells[key]; render(); } return; }
-  if (pg.cells[key] !== S.activeColor) { pg.cells[key] = S.activeColor; render(); } }
+function paintAt(p, erase) { const pg = P(); let ch = false;
+  const cells = []; if (erase || brushN <= 1) cells.push([Math.floor(p.x), Math.floor(p.y)]);
+  else { const r = brushN / 2; for (let i = Math.floor(p.x - r); i <= Math.floor(p.x + r); i++) for (let j = Math.floor(p.y - r); j <= Math.floor(p.y + r); j++)
+    if (Math.hypot(i + 0.5 - p.x, j + 0.5 - p.y) <= r) cells.push([i, j]); }
+  for (const [i, j] of cells) { const key = i + "," + j;
+    if (erase) { if (pg.cells[key]) { delete pg.cells[key]; ch = true; } } else if (pg.cells[key] !== S.activeColor) { pg.cells[key] = S.activeColor; ch = true; } }
+  return ch; }
+function paintLine(a, b) { let ch = false; const n = Math.max(1, Math.ceil(dist(a, b) / Math.max(0.3, brushN / 3)));
+  for (let k = 1; k <= n; k++) ch = paintAt({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }, false) || ch; return ch; }
+// Fill room: color every square reachable from the tapped one without crossing a wall. If the walls don't close the
+// room (it reaches the edge of the drawing), nothing is colored.
+function wallSegs() { const out = [];
+  for (const w of P().walls) { if (w.cx == null) { out.push([w.x1, w.y1, w.x2, w.y2]); continue; }
+    let a = { x: w.x1, y: w.y1 }; for (let k = 1; k <= 24; k++) { const b = qpt(w, k / 24); out.push([a.x, a.y, b.x, b.y]); a = b; } }
+  return out; }
+function segHit(ax, ay, bx, by, s) {   // does edge a-b (its inside, ends trimmed) meet wall segment s (touching or overlapping counts)?
+  const [cx, cy, dx, dy] = s, e = 1e-6, o = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
+  const on = (px, py, qx, qy, rx, ry) => Math.min(px, qx) - e <= rx && rx <= Math.max(px, qx) + e && Math.min(py, qy) - e <= ry && ry <= Math.max(py, qy) + e;
+  const d1 = o(cx, cy, dx, dy, ax, ay), d2 = o(cx, cy, dx, dy, bx, by), d3 = o(ax, ay, bx, by, cx, cy), d4 = o(ax, ay, bx, by, dx, dy);
+  if (((d1 > e && d2 < -e) || (d1 < -e && d2 > e)) && ((d3 > e && d4 < -e) || (d3 < -e && d4 > e))) return true;
+  return (Math.abs(d1) <= e && on(cx, cy, dx, dy, ax, ay)) || (Math.abs(d2) <= e && on(cx, cy, dx, dy, bx, by))
+      || (Math.abs(d3) <= e && on(ax, ay, bx, by, cx, cy)) || (Math.abs(d4) <= e && on(ax, ay, bx, by, dx, dy)); }
+function fillRoom(p) { const segs = wallSegs(); if (!segs.length) return { ok: false, why: "Draw the room's walls first." };
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [a, b, c, d] of segs) { x0 = Math.min(x0, a, c); x1 = Math.max(x1, a, c); y0 = Math.min(y0, b, d); y1 = Math.max(y1, b, d); }
+  const si = Math.floor(p.x), sj = Math.floor(p.y); if (si < x0 || si >= x1 || sj < y0 || sj >= y1) return { ok: false, why: "Tap inside a room." };
+  const t = 0.02, near = (ax, ay, bx, by) => segs.filter((s) => !(Math.max(s[0], s[2]) < Math.min(ax, bx) - 1e-6 || Math.min(s[0], s[2]) > Math.max(ax, bx) + 1e-6
+    || Math.max(s[1], s[3]) < Math.min(ay, by) - 1e-6 || Math.min(s[1], s[3]) > Math.max(ay, by) + 1e-6));
+  const blocked = (ax, ay, bx, by) => near(ax, ay, bx, by).some((s) => segHit(ax, ay, bx, by, s));
+  const seen = new Set([si + "," + sj]), q = [[si, sj]], MAX = 20000;
+  while (q.length) { const [i, j] = q.pop();
+    if (i < x0 - 1 || i > x1 || j < y0 - 1 || j > y1 || seen.size > MAX) return { ok: false, why: "That room isn't closed: there's a gap in its walls, so the fill would spill out. Close the gap (or paint with the brush)." };
+    const steps = [[1, 0, i + 1, j + t, i + 1, j + 1 - t], [-1, 0, i, j + t, i, j + 1 - t], [0, 1, i + t, j + 1, i + 1 - t, j + 1], [0, -1, i + t, j, i + 1 - t, j]];
+    for (const [di, dj, ax, ay, bx, by] of steps) { const k = (i + di) + "," + (j + dj); if (seen.has(k) || blocked(ax, ay, bx, by)) continue; seen.add(k); q.push([i + di, j + dj]); } }
+  return { ok: true, cells: [...seen] }; }
 document.addEventListener("keydown", (e) => { if (e.target.closest("input,textarea,select")) return;
   if ((e.key === "Delete" || e.key === "Backspace") && sel) { snapshot(); for (const i of sel.kind === "group" ? sel.items : [sel]) removeItem(i); rebuildRects(); sel = null; syncSelBar(); save(); renderAll(); }
   if ((e.metaKey || e.ctrlKey) && e.key === "z") { e.preventDefault(); (e.shiftKey ? $("#redo") : $("#undo")).click(); } });
@@ -992,11 +1060,13 @@ function syncSelBar() {
   const f = sel?.kind === "feature" && (tool === "select" || tool === "feature") ? sel.o : null, r = sel?.kind === "rect" && tool === "select" ? sel.o : null, g = sel?.kind === "group" && tool === "select";
   $("#selBar").hidden = !(f || r);
   const show = (id, on) => ($(id).hidden = !on);
-  show("#fRot", !!f); show("#fFlip", !!f && f.kind === "door"); show("#fSwing", !!f && ["door", "dbldoor", "stairs"].includes(f.kind));
-  for (const id of ["#fNarrow", "#fWider", "#fW"]) show(id, !!f && f.kind !== "north"); show("#rName", !!r); show("#rUngroup", !!r);
-  if (f) { $("#fW").textContent = (f.w * S.gridFt).toFixed(1) + " ft"; $("#fSwing").textContent = f.kind === "stairs" ? "Flip direction" : "Flip swing"; $("#fRot").textContent = f.kind === "north" ? "Rotate 45°" : "Rotate 90°"; }
+  show("#fRot", !!f); show("#fFlip", !!f && f.kind === "door"); show("#fSwing", !!f && ["door", "dbldoor", "stairs", "rollup"].includes(f.kind));
+  for (const id of ["#fNarrow", "#fWider", "#fW", "#fShort", "#fLong", "#fL"]) show(id, !!f && f.kind !== "north"); show("#rName", !!r); show("#rUngroup", !!r);
+  if (f) { $("#fW").textContent = "W " + (f.w * S.gridFt).toFixed(1) + " ft"; $("#fL").textContent = "L " + (featLen(f) * S.gridFt).toFixed(1) + " ft"; $("#fSwing").textContent = f.kind === "stairs" ? "Flip direction" : f.kind === "rollup" ? "Flip side" : "Flip swing"; $("#fRot").textContent = f.kind === "north" ? "Rotate 45°" : "Rotate 90°"; }
   $("#grpBar").hidden = !g; if (g) $("#gN").textContent = `${sel.items.length} selected`;
-  $("#eraseBar").hidden = tool !== "erase"; $("#eraseR").value = eraseR; $("#eraseRT").textContent = `${(eraseR * 2 * S.gridFt).toFixed(1)} ft wide`; }
+  $("#eraseBar").hidden = tool !== "erase";
+  $("#paintBar").hidden = tool !== "paint"; $("#brushR").value = brushN; $("#brushRT").textContent = brushN === 1 ? "1 square" : `${brushN} squares wide`;
+  $("#fillMode").classList.toggle("on", fillMode); $("#fillMode").textContent = fillMode ? "Fill room: on" : "Fill room"; $("#eraseR").value = eraseR; $("#eraseRT").textContent = `${(eraseR * 2 * S.gridFt).toFixed(1)} ft wide`; }
 const editFeat = (fn) => { if (sel?.kind !== "feature") return; snapshot(); fn(sel.o); save(); syncSelBar(); render(); };
 $("#fRot").onclick = () => editFeat((f) => (f.a = ((f.a || 0) + (f.kind === "north" ? 45 : 90)) % 360));
 $("#fFlip").onclick = () => editFeat((f) => (f.flip = !f.flip));
@@ -1012,10 +1082,15 @@ $("#gRot").onclick = () => editGroup(groupRotate);
 $("#gDup").onclick = () => editGroup(groupDuplicate);
 $("#gDel").onclick = () => editGroup(() => { for (const i of sel.items) removeItem(i); rebuildRects(); sel = null; hint("Deleted. Undo brings it back."); });
 $("#gDone").onclick = () => { sel = null; syncSelBar(); render(); };
+$("#brushR").oninput = () => { brushN = +$("#brushR").value; try { localStorage.setItem("erms-field-brush", brushN); } catch (_) {} syncSelBar(); };
+$("#fillMode").onclick = () => { fillMode = !fillMode; syncSelBar(); hint(fillMode ? "Tap inside a room to fill it up to its walls." : "Drag to color squares."); };
 $("#eraseR").oninput = () => { eraseR = +$("#eraseR").value; try { localStorage.setItem("erms-field-eraser", eraseR); } catch (_) {} syncSelBar(); };
 const step = (f) => (f.w < 3 ? 0.2 : 0.5);
 $("#fWider").onclick = () => editFeat((f) => (f.w = Math.min(20, Math.round((f.w + step(f)) * 10) / 10)));
 $("#fNarrow").onclick = () => editFeat((f) => (f.w = Math.max(0.4, Math.round((f.w - step(f)) * 10) / 10)));
+const lstep = (L) => (L < 1 ? 0.1 : L < 3 ? 0.2 : 0.5);
+$("#fLong").onclick = () => editFeat((f) => { const L = featLen(f); f.len = Math.min(40, Math.round((L + lstep(L)) * 100) / 100); });
+$("#fShort").onclick = () => editFeat((f) => { const L = featLen(f); f.len = Math.max(0.2, Math.round((L - lstep(L)) * 100) / 100); });
 $("#fDel").onclick = () => { if (sel?.kind === "rect") { snapshot(); removeItem(sel); rebuildRects(); sel = null; save(); syncSelBar(); render(); hint("Rectangle room deleted. Undo brings it back."); return; }
   editFeat((f) => { P().features = P().features.filter((x) => x !== f); sel = null; syncSelBar(); }); };
 
@@ -1127,8 +1202,9 @@ function symbolSVG(sym, px) {   // a small stand-alone picture of one legend sym
   let body, vb;
   if (sym.mark) { body = `<rect x="-0.9" y="-0.45" width="1.8" height=".9" rx=".45" fill="${MARKS[sym.mark][1]}"/><text x="0" y=".03" font-size=".5" text-anchor="middle" dominant-baseline="middle" fill="#fff" font-weight="700" font-family="Helvetica,Arial,sans-serif">${sym.mark === "bulk" ? "1" : "5"}</text>`; vb = "-1.1 -1.1 2.2 2.2"; }
   else { const d = FEATS[sym.kind][1], door = sym.kind === "door" || sym.kind === "dbldoor";
-    const f = { kind: sym.kind, x: 0, y: door ? 0.9 : 0, a: 0, w: door ? 2 : sym.kind === "stairs" ? 2 : Math.min(d, 3), len: 3 };
-    const R = door ? 1.3 : sym.kind === "north" ? 1.9 : sym.kind === "stairs" ? 1.9 : Math.max(1.1, f.w * 0.62); body = featSVG(f); vb = `${-R} ${-R} ${2 * R} ${2 * R}`; }
+    const f = { kind: sym.kind, x: 0, y: door || sym.kind === "rollup" ? 0.9 : 0, a: 0, w: door ? 2 : sym.kind === "stairs" ? 2 : sym.kind === "rollup" ? 2.6 : Math.min(d, 3) };
+    if (sym.kind === "stairs") f.len = 3; if (sym.kind === "ladder") f.len = 2.6; if (sym.kind === "rollup") f.len = 1.4;
+    const R = door ? 1.3 : sym.kind === "north" ? 1.9 : sym.kind === "stairs" || sym.kind === "rollup" ? 1.9 : sym.kind === "ladder" ? 1.5 : Math.max(1.1, f.w * 0.62); body = featSVG(f); vb = `${-R} ${-R} ${2 * R} ${2 * R}`; }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${px}" height="${px}">${body}</svg>`; }
 function renderLegend() {
   $("#tab-legend").innerHTML = '<p class="note">Pick a color, then use <b>Color</b> to fill grid squares. Name each color by the material it marks; the legend prints on the PDF.</p>'
@@ -1154,7 +1230,9 @@ $("#pageSel").onchange = (e) => { S.cur = +e.target.value; sel = null; save(); r
 $("#addPage").onclick = () => ask("New floor / page name", "Floor " + (S.pages.length + 1), "", (v) => { if (!v) return; snapshot(); S.pages.push(blankPage(v, [...(P().reports || [])])); S.cur = S.pages.length - 1; save(); renderAll(); });
 $("#pageName").oninput = (e) => { P().name = e.target.value; save(); $("#pageSel").options[S.cur].textContent = e.target.value; };
 $("#delPage").onclick = () => { if (S.pages.length < 2) { hint("A project needs at least one page."); return; } ask("Delete this page?", P().name, "Type the page name to confirm.", (v) => { if (v !== P().name) return; snapshot(); S.pages.splice(S.cur, 1); S.cur = 0; save(); renderAll(); }); };
-function renderSetup() { $("#jobRep").textContent = S.report ? "This job is for the " + repName(S.report) + " report." : "No report picked for this job yet (Start a new job to pick one)."; $("#xStart").value = S.xrfStart; $("#askPhoto").checked = S.askPhoto; $("#gridFt").value = S.gridFt; $("#snapAngle").checked = S.snapAngle; $("#numMode").value = S.num.mode; $("#numPrefix").value = S.num.prefix; $("#numPad").value = S.num.pad; $("#numStart").value = S.num.start; $("#prefRow").hidden = S.num.mode !== "prefix"; $("#proj").value = S.project; }
+function renderSetup() { $("#jobRep").textContent = S.job?.blank ? "Blank project: add the client, address and report before sending to ERMS." : S.report ? "This job is for the " + repName(S.report) + " report." : "No report picked for this job yet (Start a new job to pick one).";
+  $("#jobDetails").hidden = !S.job?.manual; $("#xStart").value = S.xrfStart; $("#askPhoto").checked = S.askPhoto; $("#gridFt").value = S.gridFt; $("#snapAngle").checked = S.snapAngle; $("#numMode").value = S.num.mode; $("#numPrefix").value = S.num.prefix; $("#numPad").value = S.num.pad; $("#numStart").value = S.num.start; $("#prefRow").hidden = S.num.mode !== "prefix"; $("#proj").value = S.project; }
+$("#jobDetails").onclick = () => openDetails(false);
 $("#gridFt").onchange = (e) => { S.gridFt = Math.max(0.25, +e.target.value || 1); save(); };
 $("#snapAngle").onchange = (e) => { S.snapAngle = e.target.checked; save(); };
 $("#askPhoto").onchange = (e) => { S.askPhoto = e.target.checked; save(); };
@@ -1609,10 +1687,27 @@ if (!IN_CLAUDE && "serviceWorker" in navigator && (location.protocol === "https:
 $("#jobsBtn").onclick = () => { $("#jTitle").textContent = "Jobs from ERMS"; $("#jobs").hidden = false; renderSavedJobs(); loadJobs(jobsFor || today()); };
 // Starting a job, like ERMS desktop: pick the job (client and project), then the report, then maybe copy a diagram.
 function startFlow() { $("#jTitle").textContent = "Start a job: pick the client and project"; $("#jobs").hidden = false; renderSavedJobs(); loadJobs(jobsFor || today()); }
-$("#jManual").onclick = () => { $("#jobs").hidden = true; for (const k of ["mjClient", "mjAddr", "mjCsz"]) $("#" + k).value = ""; $("#manJob").hidden = false; setTimeout(() => $("#mjClient").focus(), 50); };
+let mjMode = "new", mjThenSend = false;
+$("#jManual").onclick = () => { mjMode = "new"; $("#mjT").textContent = "New job"; $("#jobs").hidden = true; for (const k of ["mjClient", "mjAddr", "mjCsz"]) $("#" + k).value = ""; $("#manJob").hidden = false; setTimeout(() => $("#mjClient").focus(), 50); };
+$("#jBlank").onclick = () => { $("#jobs").hidden = true; snapshot(); stashJob(true); blankJob();
+  S.job = { id: "m_" + uid() + uid(), title: "", client: "", commercial: null, address: "", csz: "", date: today(), manual: true, blank: true };
+  S.coc = { date: S.job.date, tech: myName(), sigName: myName() }; save(); renderAll(); renderSetup(); showTab("samples"); fit();
+  hint("Blank project started. Before sending to ERMS, add the client, address and report in Setup → Job details."); };
+// Job details for a blank (or typed-in) job: fill in or correct the client, address and report later.
+function openDetails(thenSend) { mjMode = "details"; mjThenSend = !!thenSend; $("#mjT").textContent = "Job details";
+  $("#mjClient").value = S.job?.client || ""; $("#mjAddr").value = S.job?.address || ""; $("#mjCsz").value = S.job?.csz || "";
+  $("#manJob").hidden = false; setTimeout(() => $((S.job?.client ? "#mjAddr" : "#mjClient")).focus(), 50); }
 $("#mjCancel").onclick = () => { $("#manJob").hidden = true; };
 $("#mjGo").onclick = async () => { const client = $("#mjClient").value.trim(), addr = $("#mjAddr").value.trim(), csz = $("#mjCsz").value.trim();
   if (!addr) { hint("Type the project address."); $("#mjAddr").focus(); return; }
+  if (mjMode === "details") { $("#manJob").hidden = true; let rep = S.report;
+    if (!rep) { rep = await pickReport("Which report is this for?", [client, addr].filter(Boolean).join(" · ")); if (!rep) return; }
+    snapshot(); const oldKey = jobKey();
+    S.job = { ...(S.job || { id: "m_" + uid() + uid(), date: today(), manual: true }), title: [client, addr].filter(Boolean).join(" - "), client, address: addr, csz, blank: false };
+    S.report = rep; S.project = [addr, csz].filter(Boolean).join(", ");
+    S.coc = { ...(S.coc || {}), name: S.coc?.name || S.job.title, addr: S.coc?.addr || S.project, date: S.coc?.date || S.job.date };
+    tagPages(); save(); if (oldKey !== jobKey()) { const all = savedJobs(); delete all[oldKey]; writeJobs(all); } stashJob(true);
+    renderAll(); renderSetup(); hint(`Job details saved: ${addr} (${repName(rep)}).`); if (mjThenSend) { mjThenSend = false; sendToErms(); } return; }
   $("#manJob").hidden = true; const rep = await pickReport("Which report is this for?", [client, addr].filter(Boolean).join(" · ")); if (!rep) return;
   snapshot(); stashJob(true); blankJob(); S.report = rep;
   S.job = { id: "m_" + uid() + uid(), title: [client, addr].filter(Boolean).join(" - "), client, commercial: null, address: addr, csz, date: today(), manual: true };
@@ -1657,6 +1752,7 @@ async function sendToErms(quiet) {
   if (IN_CLAUDE || !auth || (S.sync || {}).busy) return false;
   const hasWork = S.pages.some((p) => p.walls.length || p.samples.length) || (S.notes || "").trim();
   if (!hasWork) { if (!quiet) hint("Nothing to send yet."); return false; }
+  if (S.job?.blank || (S.job?.manual && !(S.project || "").trim())) { if (!quiet) { hint("Add the client, address and report first."); openDetails(true); } return false; }
   S.sync = { ...(S.sync || {}), busy: true, err: "" }; syncLine(); const started = Date.now();
   try {
     if (!companyId) { const m = await sbFetch(`/rest/v1/memberships?select=company_id&active=eq.true&user_id=eq.${encodeURIComponent(auth.uid)}`); companyId = m?.[0]?.company_id; if (!companyId) throw { message: "Your login isn't part of a company in ERMS." }; }
@@ -1830,7 +1926,7 @@ if (!IN_CLAUDE && (jobHasWork() || (S.notes || "").trim() || S.job || (S.project
     `${n} sample${n === 1 ? "" : "s"}`, `${pg} page${pg === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
   $("#resume").hidden = false;
   $("#rsGo").onclick = () => { $("#resume").hidden = true; };
-  $("#rsNew").onclick = () => { $("#resume").hidden = true; startFlow(); }; }
+  $("#rsNew").onclick = () => { $("#resume").hidden = true; stashJob(true); blankJob(); save(); renderAll(); fit(); startFlow(); }; }
 else if (!IN_CLAUDE && auth) setTimeout(() => startFlow(), 300);
 if ("ResizeObserver" in window) new ResizeObserver(render).observe(svg); else window.addEventListener("resize", render);
 requestAnimationFrame(fit);
