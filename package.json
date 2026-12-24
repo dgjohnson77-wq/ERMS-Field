@@ -1,6 +1,6 @@
 {
   "name": "erms-field",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "ERMS Field: the iPad field app for ERMS, packaged for the App Store with Capacitor.",
   "scripts": {
