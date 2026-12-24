@@ -213,7 +213,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <div id="repList" class="replist"></div>
     <p class="note">This page's diagram, its samples and their photos only show up in the reports ticked here.</p>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 18 (Dec 24, 2026)</p>
+    <p class="note">ERMS Field version 19 (Dec 24, 2026)</p>
   </div>
 </aside>
 </main>
@@ -579,6 +579,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       const [i, j] = key.split(",").map(Number);
       out.push(`<rect x="${i}" y="${j}" width="1" height="1" fill="${col[id]}" fill-opacity=".55"/>`);
     }
+    for (const list2 of Object.values(pg.parts || {})) for (const x of list2) if (col[x.c]) out.push(`<polygon points="${x.pts.map((q) => q.join(",")).join(" ")}" fill="${col[x.c]}" fill-opacity=".55"/>`);
     for (const w of pg.walls) out.push(`<path d="${wallPath2(w)}" fill="none" stroke="#1d2a22" stroke-width=".2" stroke-linecap="round"/>`);
     for (const f of pg.features) out.push(featSVG2(f));
     if (!forExport && (sel == null ? void 0 : sel.kind) === "feature") {
@@ -915,15 +916,29 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       o.cy = r6((1 - ta) * (1 - tb) * w.y1 + ((1 - ta) * tb + ta * (1 - tb)) * w.cy + ta * tb * w.y2);
     }
     return o;
+  }, detachRectsNear2 = function(p, R) {
+    for (const r of [...RX()]) {
+      const b = rectBox(r);
+      const sides = [[b.x1, b.y1, b.x2, b.y1], [b.x2, b.y1, b.x2, b.y2], [b.x2, b.y2, b.x1, b.y2], [b.x1, b.y2, b.x1, b.y1]];
+      if (sides.some(([ax, ay, bx, by]) => {
+        const q = projSeg2({ x1: ax, y1: ay, x2: bx, y2: by }, p);
+        return q && dist(q, p) <= R + 0.05;
+      })) detachRect2(r);
+    }
   }, eraseAt2 = function(p) {
     const pg = P(), R = eraseR;
     let ch = false;
+    if (pg.walls.some((w) => {
+      const q = w.cx == null ? projSeg2(w, p) : null;
+      return q ? dist(q, p) < R : false;
+    })) detachRectsNear2(p, R);
     for (let i = Math.floor(p.x - R) - 1; i <= Math.floor(p.x + R); i++) for (let j = Math.floor(p.y - R) - 1; j <= Math.floor(p.y + R); j++) {
       const k = i + "," + j;
-      if (!pg.cells[k]) continue;
+      if (!pg.cells[k] && !(pg.parts || {})[k]) continue;
       const nx = Math.max(i, Math.min(i + 1, p.x)), ny = Math.max(j, Math.min(j + 1, p.y));
       if (Math.hypot(nx - p.x, ny - p.y) < R) {
         delete pg.cells[k];
+        if (pg.parts) delete pg.parts[k];
         ch = true;
       }
     }
@@ -1141,10 +1156,9 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
           snapshot();
           if (h.kind === "wall" && h.o.rid) {
             const r = rectOf(h.o);
-            if (r) {
-              if (sel && (sel.o === r || inGroup(r))) sel = null;
-              detachRect2(r);
-            }
+            if (r && sel && (sel.o === r || inGroup(r))) sel = null;
+            const q = projSeg2(h.o, d.p);
+            detachRectsNear2(q || d.p, 0.05);
           }
           removeItem2(h);
           rebuildRects2();
@@ -1272,7 +1286,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       xs.push(o.x);
       ys.push(o.y);
     }
-    for (const k of Object.keys(pg.cells)) {
+    for (const k of [...Object.keys(pg.cells), ...Object.keys(pg.parts || {})]) {
       const [i, j] = k.split(",").map(Number);
       xs.push(i, i + 1);
       ys.push(j, j + 1);
@@ -1293,34 +1307,6 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     const z = Math.min(6, Math.max(0.2, Math.min((r.width - 80) / ((b.x1 - b.x0 + 2) * CELL), (r.height - 80) / ((b.y1 - b.y0 + 2) * CELL))));
     view = { z, x: r.width / 2 - (b.x0 + b.x1) / 2 * CELL * z, y: r.height / 2 - (b.y0 + b.y1) / 2 * CELL * z };
     render2();
-  }, paintAt2 = function(p, erase) {
-    const pg = P();
-    let ch = false;
-    const cells = [];
-    if (erase || brushN <= 1) cells.push([Math.floor(p.x), Math.floor(p.y)]);
-    else {
-      const r = brushN / 2;
-      for (let i = Math.floor(p.x - r); i <= Math.floor(p.x + r); i++) for (let j = Math.floor(p.y - r); j <= Math.floor(p.y + r); j++)
-        if (Math.hypot(i + 0.5 - p.x, j + 0.5 - p.y) <= r) cells.push([i, j]);
-    }
-    for (const [i, j] of cells) {
-      const key = i + "," + j;
-      if (erase) {
-        if (pg.cells[key]) {
-          delete pg.cells[key];
-          ch = true;
-        }
-      } else if (pg.cells[key] !== S.activeColor) {
-        pg.cells[key] = S.activeColor;
-        ch = true;
-      }
-    }
-    return ch;
-  }, paintLine2 = function(a, b) {
-    let ch = false;
-    const n = Math.max(1, Math.ceil(dist(a, b) / Math.max(0.3, brushN / 3)));
-    for (let k = 1; k <= n; k++) ch = paintAt2({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }, false) || ch;
-    return ch;
   }, wallSegs2 = function() {
     const out = [];
     for (const w of P().walls) {
@@ -1329,19 +1315,187 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
         continue;
       }
       let a = { x: w.x1, y: w.y1 };
-      for (let k = 1; k <= 24; k++) {
-        const b = qpt2(w, k / 24);
+      for (let k = 1; k <= 32; k++) {
+        const b = qpt2(w, k / 32);
         out.push([a.x, a.y, b.x, b.y]);
         a = b;
       }
     }
+    for (const f of P().features) if (ONWALL.has(f.kind)) {
+      const [e1, e2] = featEnds(f);
+      out.push([e1.x, e1.y, e2.x, e2.y]);
+    }
     return out;
-  }, segHit2 = function(ax, ay, bx, by, s) {
-    const [cx, cy, dx, dy] = s, e = 1e-6, o = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
-    const on = (px, py, qx, qy, rx, ry) => Math.min(px, qx) - e <= rx && rx <= Math.max(px, qx) + e && Math.min(py, qy) - e <= ry && ry <= Math.max(py, qy) + e;
+  }, segIndex2 = function(segs) {
+    const m = /* @__PURE__ */ new Map();
+    for (const sg of segs) {
+      const x0 = Math.floor(Math.min(sg[0], sg[2]) - 1e-6), x1 = Math.floor(Math.max(sg[0], sg[2]) + 1e-6), y0 = Math.floor(Math.min(sg[1], sg[3]) - 1e-6), y1 = Math.floor(Math.max(sg[1], sg[3]) + 1e-6);
+      for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
+        const k = i + "," + j;
+        if (!m.has(k)) m.set(k, []);
+        m.get(k).push(sg);
+      }
+    }
+    return m;
+  }, segHit2 = function(ax, ay, bx, by, sg) {
+    const [cx, cy, dx, dy] = sg, o = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
     const d1 = o(cx, cy, dx, dy, ax, ay), d2 = o(cx, cy, dx, dy, bx, by), d3 = o(ax, ay, bx, by, cx, cy), d4 = o(ax, ay, bx, by, dx, dy);
-    if ((d1 > e && d2 < -e || d1 < -e && d2 > e) && (d3 > e && d4 < -e || d3 < -e && d4 > e)) return true;
-    return Math.abs(d1) <= e && on(cx, cy, dx, dy, ax, ay) || Math.abs(d2) <= e && on(cx, cy, dx, dy, bx, by) || Math.abs(d3) <= e && on(ax, ay, bx, by, cx, cy) || Math.abs(d4) <= e && on(ax, ay, bx, by, dx, dy);
+    if ((d1 > 0 && d2 < 0 || d1 < 0 && d2 > 0) && (d3 > 0 && d4 < 0 || d3 < 0 && d4 > 0)) return true;
+    const pd = (px, py, qx, qy, rx, ry) => {
+      const vx = qx - px, vy = qy - py, L2 = vx * vx + vy * vy, t = L2 ? Math.max(0, Math.min(1, ((rx - px) * vx + (ry - py) * vy) / L2)) : 0;
+      return Math.hypot(px + t * vx - rx, py + t * vy - ry);
+    };
+    return Math.min(pd(cx, cy, dx, dy, ax, ay), pd(cx, cy, dx, dy, bx, by), pd(ax, ay, bx, by, cx, cy), pd(ax, ay, bx, by, dx, dy)) < 1e-5;
+  }, reach2 = function(p, idx, i0, j0, i1, j1, max) {
+    const u0 = i0 * SUB, v0 = j0 * SUB, u1 = i1 * SUB, v1 = j1 * SUB, t = 0;
+    const cutMemo = /* @__PURE__ */ new Map(), cut = (u, v) => {
+      const k = u + "," + v;
+      if (cutMemo.has(k)) return cutMemo.get(k);
+      const x = u / SUB, y = v / SUB, d = 1 / SUB, e = 1e-6, list2 = idx.get(Math.floor(x + d / 2) + "," + Math.floor(y + d / 2)) || [];
+      const r = list2.some(([ax, ay, bx, by]) => {
+        let t0 = 0, t1 = 1;
+        const dx = bx - ax, dy = by - ay;
+        for (const [pp, qq] of [[-dx, ax - (x + e)], [dx, x + d - e - ax], [-dy, ay - (y + e)], [dy, y + d - e - ay]]) {
+          if (pp === 0) {
+            if (qq < 0) return false;
+          } else {
+            const t2 = qq / pp;
+            if (pp < 0) {
+              if (t2 > t1) return false;
+              if (t2 > t0) t0 = t2;
+            } else {
+              if (t2 < t0) return false;
+              if (t2 < t1) t1 = t2;
+            }
+          }
+        }
+        return t1 - t0 > 1e-9;
+      });
+      cutMemo.set(k, r);
+      return r;
+    };
+    let su = Math.floor(p.x * SUB), sv = Math.floor(p.y * SUB);
+    if (su < u0 || su >= u1 || sv < v0 || sv >= v1) return { subs: /* @__PURE__ */ new Set(), leaked: true };
+    if (cut(su, sv)) {
+      let best = null, bd = 1e9;
+      for (let du = -2; du <= 2; du++) for (let dv = -2; dv <= 2; dv++) {
+        const u = su + du, v = sv + dv;
+        if (cut(u, v)) continue;
+        const dd = Math.hypot((u + 0.5) / SUB - p.x, (v + 0.5) / SUB - p.y);
+        if (dd < bd) {
+          bd = dd;
+          best = [u, v];
+        }
+      }
+      if (!best) return { subs: /* @__PURE__ */ new Set(), leaked: false };
+      [su, sv] = best;
+    }
+    const seen = /* @__PURE__ */ new Set([su + "," + sv]), q = [[su, sv]];
+    let leaked = false;
+    const blocked = (ax, ay, bx, by) => {
+      const l = idx.get(Math.floor((ax + bx) / 2 + 1e-9) + "," + Math.floor((ay + by) / 2 + 1e-9)) || [];
+      const l2 = Math.abs(ax - bx) < 1e-9 && Math.abs(ax - Math.round(ax)) < 1e-9 ? idx.get(Math.round(ax) - 1 + "," + Math.floor((ay + by) / 2)) || [] : Math.abs(ay - by) < 1e-9 && Math.abs(ay - Math.round(ay)) < 1e-9 ? idx.get(Math.floor((ax + bx) / 2) + "," + (Math.round(ay) - 1)) || [] : [];
+      for (const sg of l) if (segHit2(ax, ay, bx, by, sg)) return true;
+      for (const sg of l2) if (segHit2(ax, ay, bx, by, sg)) return true;
+      return false;
+    };
+    while (q.length) {
+      const [u, v] = q.pop();
+      if (seen.size > max) return { subs: seen, leaked: true };
+      const x = u / SUB, y = v / SUB, d = 1 / SUB;
+      const steps = [[1, 0, x + d, y + t, x + d, y + d - t], [-1, 0, x, y + t, x, y + d - t], [0, 1, x + t, y + d, x + d - t, y + d], [0, -1, x + t, y, x + d - t, y]];
+      for (const [du, dv, ax, ay, bx, by] of steps) {
+        const nu = u + du, nv = v + dv, k = nu + "," + nv;
+        if (seen.has(k) || blocked(ax, ay, bx, by) || cut(nu, nv)) continue;
+        if (nu < u0 || nu >= u1 || nv < v0 || nv >= v1) {
+          leaked = true;
+          continue;
+        }
+        seen.add(k);
+        q.push([nu, nv]);
+      }
+    }
+    return { subs: seen, leaked };
+  }, clipHalf2 = function(pts, a, b, keep) {
+    const side = (q) => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]), ks = Math.sign(side(keep));
+    if (!ks) return pts;
+    const out = [];
+    for (let k = 0; k < pts.length; k++) {
+      const P1 = pts[k], P2 = pts[(k + 1) % pts.length], s1 = side(P1) * ks, s2 = side(P2) * ks;
+      if (s1 >= 0) out.push(P1);
+      if (s1 >= 0 !== s2 >= 0) {
+        const t = s1 / (s1 - s2);
+        out.push([P1[0] + (P2[0] - P1[0]) * t, P1[1] + (P2[1] - P1[1]) * t]);
+      }
+    }
+    return out;
+  }, applyReach2 = function(subs, idx, color) {
+    const pg = P();
+    pg.parts = pg.parts || {};
+    const per = /* @__PURE__ */ new Map();
+    let n = 0;
+    for (const k of subs) {
+      const [u, v] = k.split(",").map(Number), ck = Math.floor(u / SUB) + "," + Math.floor(v / SUB);
+      if (!per.has(ck)) per.set(ck, { n: 0, sx: 0, sy: 0, pts: [] });
+      const c = per.get(ck);
+      c.n++;
+      c.sx += (u + 0.5) / SUB;
+      c.sy += (v + 0.5) / SUB;
+      c.pts.push([(u + 0.5) / SUB, (v + 0.5) / SUB]);
+    }
+    for (const [ck, c] of per) {
+      const [i, j] = ck.split(",").map(Number);
+      const crossing = (idx.get(ck) || []).filter((sg) => sqCross(sg, i, j));
+      if (!crossing.length || c.n >= SUB * SUB) {
+        if (pg.cells[ck] !== color || pg.parts[ck]) {
+          pg.cells[ck] = color;
+          delete pg.parts[ck];
+          n++;
+        }
+        continue;
+      }
+      let pts = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
+      for (const sg of crossing) {
+        const sd = (q) => (sg[2] - sg[0]) * (q[1] - sg[1]) - (sg[3] - sg[1]) * (q[0] - sg[0]), a = c.pts.filter((q) => sd(q) > 0), b = c.pts.filter((q) => sd(q) < 0);
+        if (Math.min(a.length, b.length) >= 2) continue;
+        const keep = (a.length >= b.length ? a : b)[0];
+        if (!keep) continue;
+        pts = clipHalf2(pts, [sg[0], sg[1]], [sg[2], sg[3]], keep);
+        if (pts.length < 3) break;
+      }
+      if (pts.length < 3 || polyArea(pts) < 0.01) continue;
+      if (pg.cells[ck] === color && !pg.parts[ck]) continue;
+      const cen = [pts.reduce((a, q) => a + q[0], 0) / pts.length, pts.reduce((a, q) => a + q[1], 0) / pts.length];
+      let list2 = (pg.parts[ck] || []).filter((x) => !polyIn(pts, [x.pts.reduce((a, q) => a + q[0], 0) / x.pts.length, x.pts.reduce((a, q) => a + q[1], 0) / x.pts.length]) && !polyIn(x.pts, cen));
+      list2.push({ c: color, pts: pts.map(([x, y]) => [r6(x), r6(y)]) });
+      const same = list2.filter((x) => x.c === color);
+      if (!pg.cells[ck] && same.length === list2.length && same.reduce((a, x) => a + polyArea(x.pts), 0) > 0.985) {
+        pg.cells[ck] = color;
+        delete pg.parts[ck];
+      } else pg.parts[ck] = list2;
+      n++;
+    }
+    return n;
+  }, paintAt2 = function(p, erase) {
+    const pg = P();
+    pg.parts = pg.parts || {};
+    if (erase) {
+      const key = Math.floor(p.x) + "," + Math.floor(p.y);
+      if (pg.cells[key] || pg.parts[key]) {
+        delete pg.cells[key];
+        delete pg.parts[key];
+        return true;
+      }
+      return false;
+    }
+    const n = Math.max(1, brushN | 0), i0 = n === 1 ? Math.floor(p.x) : Math.round(p.x - n / 2), j0 = n === 1 ? Math.floor(p.y) : Math.round(p.y - n / 2);
+    const idx = segIndex2(wallSegs2()), r = reach2(p, idx, i0, j0, i0 + n, j0 + n, 1e6);
+    return applyReach2(r.subs, idx, S.activeColor) > 0;
+  }, paintLine2 = function(a, b) {
+    let ch = false;
+    const n = Math.max(1, Math.ceil(dist(a, b) / Math.max(0.3, brushN / 3)));
+    for (let k = 1; k <= n; k++) ch = paintAt2({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }, false) || ch;
+    return ch;
   }, fillRoom2 = function(p) {
     const segs = wallSegs2();
     if (!segs.length) return { ok: false, why: "Draw the room's walls first." };
@@ -1352,23 +1506,10 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       y0 = Math.min(y0, b, d);
       y1 = Math.max(y1, b, d);
     }
-    const si = Math.floor(p.x), sj = Math.floor(p.y);
-    if (si < x0 || si >= x1 || sj < y0 || sj >= y1) return { ok: false, why: "Tap inside a room." };
-    const t = 0.02, near = (ax, ay, bx, by) => segs.filter((s) => !(Math.max(s[0], s[2]) < Math.min(ax, bx) - 1e-6 || Math.min(s[0], s[2]) > Math.max(ax, bx) + 1e-6 || Math.max(s[1], s[3]) < Math.min(ay, by) - 1e-6 || Math.min(s[1], s[3]) > Math.max(ay, by) + 1e-6));
-    const blocked = (ax, ay, bx, by) => near(ax, ay, bx, by).some((s) => segHit2(ax, ay, bx, by, s));
-    const seen = /* @__PURE__ */ new Set([si + "," + sj]), q = [[si, sj]], MAX = 2e4;
-    while (q.length) {
-      const [i, j] = q.pop();
-      if (i < x0 - 1 || i > x1 || j < y0 - 1 || j > y1 || seen.size > MAX) return { ok: false, why: "That room isn't closed: there's a gap in its walls, so the fill would spill out. Close the gap (or paint with the brush)." };
-      const steps = [[1, 0, i + 1, j + t, i + 1, j + 1 - t], [-1, 0, i, j + t, i, j + 1 - t], [0, 1, i + t, j + 1, i + 1 - t, j + 1], [0, -1, i + t, j, i + 1 - t, j]];
-      for (const [di, dj, ax, ay, bx, by] of steps) {
-        const k = i + di + "," + (j + dj);
-        if (seen.has(k) || blocked(ax, ay, bx, by)) continue;
-        seen.add(k);
-        q.push([i + di, j + dj]);
-      }
-    }
-    return { ok: true, cells: [...seen] };
+    if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) return { ok: false, why: "Tap inside a room." };
+    const idx = segIndex2(segs), r = reach2(p, idx, Math.floor(x0) - 1, Math.floor(y0) - 1, Math.ceil(x1) + 1, Math.ceil(y1) + 1, 8e5);
+    if (r.leaked) return { ok: false, why: "That room isn't closed: there's a gap in its walls, so the fill would spill out. Close the gap (or paint with the brush)." };
+    return { ok: true, subs: r.subs, idx };
   }, syncType2 = function() {
     const x = $("#sType").value === XRF;
     $("#matBlock").hidden = x;
@@ -1488,7 +1629,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     $("#eraseBar").hidden = tool !== "erase";
     $("#paintBar").hidden = tool !== "paint";
     $("#brushR").value = brushN;
-    $("#brushRT").textContent = brushN === 1 ? "1 square" : `${brushN} squares wide`;
+    $("#brushRT").textContent = brushN === 1 ? "1 square" : `${brushN} \xD7 ${brushN} squares`;
     $("#fillMode").classList.toggle("on", fillMode);
     $("#fillMode").textContent = fillMode ? "Fill room: on" : "Fill room";
     $("#eraseR").value = eraseR;
@@ -1978,7 +2119,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     S.legend = [{ id: uid(), color: COLORS[0], label: "" }];
     S.activeColor = S.legend[0].id;
   };
-  var featLen = featLen2, featSVG = featSVG2, wallSnap = wallSnap2, safeName = safeName2, isCompany = isCompany2, clientFolder = clientFolder2, storeOk = storeOk2, persistNow = persistNow2, writeJobs = writeJobs2, setTool = setTool2, hint = hint2, toW = toW2, ends = ends2, snapPt = snapPt2, angleSnap = angleSnap2, qpt = qpt2, wallDist = wallDist2, hitTest = hitTest2, nearestRoom = nearestRoom2, fmtNum = fmtNum2, nextXrf = nextXrf2, nextNum = nextNum2, wallPath = wallPath2, sceneSVG = sceneSVG2, overlaySVG = overlaySVG2, render = render2, renderAll = renderAll2, projSeg = projSeg2, snapOn = snapOn2, pickDir = pickDir2, wallEnd = wallEnd2, rebuildRects = rebuildRects2, detachRect = detachRect2, rectHandle = rectHandle2, hitItem = hitItem2, removeItem = removeItem2, featToW = featToW2, featToL = featToL2, featHandles = featHandles2, featEnd = featEnd2, wallNear = wallNear2, doorSpan = doorSpan2, collectBox = collectBox2, groupObjs = groupObjs2, groupBox = groupBox2, groupRotate = groupRotate2, groupDuplicate = groupDuplicate2, bez = bez2, subWall = subWall2, eraseAt = eraseAt2, eraseLine = eraseLine2, wallPreview = wallPreview2, endPtr = endPtr2, setToolSilently = setToolSilently2, renameRoom = renameRoom2, zoomBy = zoomBy2, bounds = bounds2, fit = fit2, paintAt = paintAt2, paintLine = paintLine2, wallSegs = wallSegs2, segHit = segHit2, fillRoom = fillRoom2, syncType = syncType2, airVol = airVol2, xrfChips = xrfChips2, openSheet = openSheet2, mats = mats2, closeSheet = closeSheet2, sameBtn = sameBtn2, ask = ask2, syncSelBar = syncSelBar2, parseXrfPages = parseXrfPages2, parseXrfCsv = parseXrfCsv2, applyXrf = applyXrf2, showTab = showTab2, renderSamples = renderSamples2, usedSymbols = usedSymbols2, symbolSVG = symbolSVG2, renderLegend = renderLegend2, renderPages = renderPages2, renderReports = renderReports2, renderSetup = renderSetup2, renderBg = renderBg2, photoItems = photoItems2, fileFor = fileFor2, C = C2, analyses = analyses2, renderCoc = renderCoc2, drawSig = drawSig2, deliver = deliver2, showAcct = showAcct2, signInForm = signInForm2, parseRows = parseRows2, jobMsg = jobMsg2, renderJobs = renderJobs2, stashJob = stashJob2, blankJob = blankJob2, restoreJob = restoreJob2, renderSavedJobs = renderSavedJobs2, gate = gate2, startFlow = startFlow2, openDetails = openDetails2, renderNotes = renderNotes2, syncLine = syncLine2, countsOf = countsOf2, loadErmsCopy = loadErmsCopy2, tagPages = tagPages2, pickFrom = pickFrom2, copyDiagram = copyDiagram2;
+  var featLen = featLen2, featSVG = featSVG2, wallSnap = wallSnap2, safeName = safeName2, isCompany = isCompany2, clientFolder = clientFolder2, storeOk = storeOk2, persistNow = persistNow2, writeJobs = writeJobs2, setTool = setTool2, hint = hint2, toW = toW2, ends = ends2, snapPt = snapPt2, angleSnap = angleSnap2, qpt = qpt2, wallDist = wallDist2, hitTest = hitTest2, nearestRoom = nearestRoom2, fmtNum = fmtNum2, nextXrf = nextXrf2, nextNum = nextNum2, wallPath = wallPath2, sceneSVG = sceneSVG2, overlaySVG = overlaySVG2, render = render2, renderAll = renderAll2, projSeg = projSeg2, snapOn = snapOn2, pickDir = pickDir2, wallEnd = wallEnd2, rebuildRects = rebuildRects2, detachRect = detachRect2, rectHandle = rectHandle2, hitItem = hitItem2, removeItem = removeItem2, featToW = featToW2, featToL = featToL2, featHandles = featHandles2, featEnd = featEnd2, wallNear = wallNear2, doorSpan = doorSpan2, collectBox = collectBox2, groupObjs = groupObjs2, groupBox = groupBox2, groupRotate = groupRotate2, groupDuplicate = groupDuplicate2, bez = bez2, subWall = subWall2, detachRectsNear = detachRectsNear2, eraseAt = eraseAt2, eraseLine = eraseLine2, wallPreview = wallPreview2, endPtr = endPtr2, setToolSilently = setToolSilently2, renameRoom = renameRoom2, zoomBy = zoomBy2, bounds = bounds2, fit = fit2, wallSegs = wallSegs2, segIndex = segIndex2, segHit = segHit2, reach = reach2, clipHalf = clipHalf2, applyReach = applyReach2, paintAt = paintAt2, paintLine = paintLine2, fillRoom = fillRoom2, syncType = syncType2, airVol = airVol2, xrfChips = xrfChips2, openSheet = openSheet2, mats = mats2, closeSheet = closeSheet2, sameBtn = sameBtn2, ask = ask2, syncSelBar = syncSelBar2, parseXrfPages = parseXrfPages2, parseXrfCsv = parseXrfCsv2, applyXrf = applyXrf2, showTab = showTab2, renderSamples = renderSamples2, usedSymbols = usedSymbols2, symbolSVG = symbolSVG2, renderLegend = renderLegend2, renderPages = renderPages2, renderReports = renderReports2, renderSetup = renderSetup2, renderBg = renderBg2, photoItems = photoItems2, fileFor = fileFor2, C = C2, analyses = analyses2, renderCoc = renderCoc2, drawSig = drawSig2, deliver = deliver2, showAcct = showAcct2, signInForm = signInForm2, parseRows = parseRows2, jobMsg = jobMsg2, renderJobs = renderJobs2, stashJob = stashJob2, blankJob = blankJob2, restoreJob = restoreJob2, renderSavedJobs = renderSavedJobs2, gate = gate2, startFlow = startFlow2, openDetails = openDetails2, renderNotes = renderNotes2, syncLine = syncLine2, countsOf = countsOf2, loadErmsCopy = loadErmsCopy2, tagPages = tagPages2, pickFrom = pickFrom2, copyDiagram = copyDiagram2;
   if (!("PointerEvent" in window)) throw new Error("This iPad's Safari is too old for ERMS Field (needs iPadOS 13 or newer).");
   (_a = document.getElementById("oldIos")) == null ? void 0 : _a.remove();
   const $ = (s) => document.querySelector(s);
@@ -2067,7 +2208,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     substrate: ["Drywall", "Plaster", "Wood", "Metal", "Concrete", "Brick", "Block", "Ceramic", "Porcelain", "Plastic", "Stucco"]
   };
   const XCOND = ["Intact", "Fair", "Poor"];
-  const blankPage = (n, reports) => ({ id: uid(), name: n, walls: [], rects: [], rooms: [], samples: [], features: [], cells: {}, bg: null, reports: reports || [] });
+  const blankPage = (n, reports) => ({ id: uid(), name: n, walls: [], rects: [], rooms: [], samples: [], features: [], cells: {}, parts: {}, bg: null, reports: reports || [] });
   const REPORTS = [
     ["ASB_WRITER", "Asbestos Inspection"],
     ["CLEAR", "Asbestos Clearance"],
@@ -2262,7 +2403,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
     sample: "Tap where the sample was taken.",
     xrf: "Tap each spot in the order you shoot it with the XRF, then mark it Positive or Negative.",
     feature: "Pick a feature above. Doors, roll-up doors and windows: press on the wall where it starts and drag to where it ends. Others: tap to place. Then drag the blue dots for width and the green dot for length.",
-    paint: "Drag over grid squares to color them; set the brush size below, or tap Fill room and tap inside a room. Pick the color in the Legend.",
+    paint: "Drag to color. The brush is a square block (size below) and stops at walls. Or tap Fill room, then tap inside a room. Pick the color in the Legend.",
     erase: "Drag over walls or colored squares to rub out just that part. Set the size below. To remove a whole item, use Delete.",
     pan: "Drag to move around. Pinch with two fingers to zoom."
   };
@@ -2367,11 +2508,10 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
         return;
       }
       snapshot();
-      const pg = P();
-      for (const k of r.cells) pg.cells[k] = S.activeColor;
+      const n = applyReach2(r.subs, r.idx, S.activeColor);
       save();
       render2();
-      hint2(`Filled ${r.cells.length} square${r.cells.length === 1 ? "" : "s"}.`);
+      hint2(n ? "Room filled." : "That room is already this color.");
       return;
     }
     if (tool === "paint") {
@@ -2646,6 +2786,24 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
   $("#zin").onclick = () => zoomBy2(1.25);
   $("#zout").onclick = () => zoomBy2(0.8);
   $("#zfit").onclick = () => fit2();
+  const SUB = 6;
+  const polyArea = (pts) => Math.abs(pts.reduce((a, q, k) => {
+    const r = pts[(k + 1) % pts.length];
+    return a + q[0] * r[1] - r[0] * q[1];
+  }, 0)) / 2;
+  const polyIn = (pts, q) => {
+    let c = false;
+    for (let k = 0, m = pts.length - 1; k < pts.length; m = k++) {
+      const [xi, yi] = pts[k], [xj, yj] = pts[m];
+      if (yi > q[1] !== yj > q[1] && q[0] < (xj - xi) * (q[1] - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  const sqCross = (sg, i, j) => {
+    const e = 1e-7, ins = (x, y) => x > i + e && x < i + 1 - e && y > j + e && y < j + 1 - e;
+    if (ins(sg[0], sg[1]) || ins(sg[2], sg[3])) return true;
+    return [[i, j, i + 1, j], [i + 1, j, i + 1, j + 1], [i + 1, j + 1, i, j + 1], [i, j + 1, i, j]].filter(([ax, ay, bx, by]) => segHit2(ax, ay, bx, by, sg)).length >= 2 && !(Math.abs(sg[0] - sg[2]) < e && (Math.abs(sg[0] - i) < e || Math.abs(sg[0] - i - 1) < e)) && !(Math.abs(sg[1] - sg[3]) < e && (Math.abs(sg[1] - j) < e || Math.abs(sg[1] - j - 1) < e));
+  };
   document.addEventListener("keydown", (e) => {
     if (e.target.closest("input,textarea,select")) return;
     if ((e.key === "Delete" || e.key === "Backspace") && sel) {
@@ -3321,7 +3479,7 @@ var _a, _b, _c, _d, _e, _f, _g, _h;
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
       doc.text(`${pg.name}  \xB7  ${today2}  \xB7  Grid: 1 square = ${S.gridFt} ft`, M, M + 22);
-      const used = S.legend.filter((l) => Object.values(pg.cells).includes(l.id)), syms = usedSymbols2(pg), legW = used.length || syms.length ? 170 : 0, aw = W - 2 * M - legW - (legW ? 14 : 0), ah = H - M - (M + 34);
+      const used = S.legend.filter((l) => Object.values(pg.cells).includes(l.id) || Object.values(pg.parts || {}).some((li) => li.some((x) => x.c === l.id))), syms = usedSymbols2(pg), legW = used.length || syms.length ? 170 : 0, aw = W - 2 * M - legW - (legW ? 14 : 0), ah = H - M - (M + 34);
       const k = Math.min(aw / im.w, ah / im.h), iw = im.w * k, ih = im.h * k;
       doc.addImage(im.url, "JPEG", M, M + 34, iw, ih);
       doc.setDrawColor(150);
@@ -4121,7 +4279,7 @@ ${c.tech || K.name}`;
       $("#jobList").innerHTML = `<p class="note">${esc(jobMsg2(e))}</p><button class="btn" id="jRetry" type="button">Retry</button>`;
     }
   }
-  const jobHasWork = () => S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length || Object.keys(p.cells).length);
+  const jobHasWork = () => S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length || Object.keys(p.cells).length || Object.keys(p.parts || {}).length);
   async function useJob(j) {
     var _a2, _b2;
     const addr = [j.address, j.csz].filter(Boolean).join(", ");

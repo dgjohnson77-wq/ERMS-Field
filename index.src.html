@@ -212,7 +212,7 @@ main{display:grid;grid-template-columns:auto 1fr auto;min-height:0}
     <div id="repList" class="replist"></div>
     <p class="note">This page's diagram, its samples and their photos only show up in the reports ticked here.</p>
     <p class="note">Everything is saved on this device as you work.</p>
-    <p class="note">ERMS Field version 18 (Dec 24, 2026)</p>
+    <p class="note">ERMS Field version 19 (Dec 24, 2026)</p>
   </div>
 </aside>
 </main>
@@ -419,7 +419,7 @@ const XLIST = {
 const XCOND = ["Intact", "Fair", "Poor"];
 
 // ------------------------------------------------------------------ state
-const blankPage = (n, reports) => ({ id: uid(), name: n, walls: [], rects: [], rooms: [], samples: [], features: [], cells: {}, bg: null, reports: reports || [] });
+const blankPage = (n, reports) => ({ id: uid(), name: n, walls: [], rects: [], rooms: [], samples: [], features: [], cells: {}, parts: {}, bg: null, reports: reports || [] });
 // Which ERMS report module(s) a page's diagram (and its samples and photos) belongs to.
 const REPORTS = [["ASB_WRITER", "Asbestos Inspection"], ["CLEAR", "Asbestos Clearance"], ["LEAD_WRITER", "Lead Inspection"], ["LEAD_CLEAR", "Lead Clearance"],
   ["SOIL_LEAD", "Lead in Soil"], ["IAQ", "IAQ Fungal"], ["IAQ_PART", "IAQ Particulate"], ["DUST", "Dust Characterization"], ["COMBUSTION", "Combustion By-Products"],
@@ -520,7 +520,7 @@ const HINTS = { select: "Tap to select. Drag across empty space to select a grou
   room: "Tap inside a room to name it. Samples placed nearby get that location.", sample: "Tap where the sample was taken.",
   xrf: "Tap each spot in the order you shoot it with the XRF, then mark it Positive or Negative.",
   feature: "Pick a feature above. Doors, roll-up doors and windows: press on the wall where it starts and drag to where it ends. Others: tap to place. Then drag the blue dots for width and the green dot for length.",
-  paint: "Drag over grid squares to color them; set the brush size below, or tap Fill room and tap inside a room. Pick the color in the Legend.", erase: "Drag over walls or colored squares to rub out just that part. Set the size below. To remove a whole item, use Delete.",
+  paint: "Drag to color. The brush is a square block (size below) and stops at walls. Or tap Fill room, then tap inside a room. Pick the color in the Legend.", erase: "Drag over walls or colored squares to rub out just that part. Set the size below. To remove a whole item, use Delete.",
   pan: "Drag to move around. Pinch with two fingers to zoom." };
 $("#tools").innerHTML = TOOLS.map(([k, l]) => `<button class="tool" data-tool="${k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${l}</button>`).join("") + '<div class="tsep"></div>';
 $("#tools").onclick = (e) => { const b = e.target.closest("[data-tool]"); if (b) setTool(b.dataset.tool); };
@@ -579,6 +579,7 @@ function sceneSVG(forExport, u0) {
   const col = Object.fromEntries(S.legend.map((l) => [l.id, l.color]));
   for (const [key, id] of Object.entries(pg.cells)) { if (!col[id]) continue; const [i, j] = key.split(",").map(Number);
     out.push(`<rect x="${i}" y="${j}" width="1" height="1" fill="${col[id]}" fill-opacity=".55"/>`); }
+  for (const list of Object.values(pg.parts || {})) for (const x of list) if (col[x.c]) out.push(`<polygon points="${x.pts.map((q) => q.join(",")).join(" ")}" fill="${col[x.c]}" fill-opacity=".55"/>`);
   for (const w of pg.walls) out.push(`<path d="${wallPath(w)}" fill="none" stroke="#1d2a22" stroke-width=".2" stroke-linecap="round"/>`);
   for (const f of pg.features) out.push(featSVG(f));
   if (!forExport && sel?.kind === "feature") { const f = sel.o, r = Math.max(f.w, f.kind === "stairs" ? f.len || 7 : f.w) / 2 + 0.4; out.push(`<circle cx="${f.x}" cy="${f.y}" r="${r}" fill="none" stroke="#1c7ed6" stroke-width=".08" stroke-dasharray=".3 .2"/>`); }
@@ -762,10 +763,16 @@ function bez(w, t) { return w.cx == null ? { x: w.x1 + (w.x2 - w.x1) * t, y: w.y
 function subWall(w, ta, tb) { const a = bez(w, ta), b = bez(w, tb), o = { id: uid(), x1: r6(a.x), y1: r6(a.y), x2: r6(b.x), y2: r6(b.y) };
   if (w.cx != null) { o.cx = r6((1 - ta) * (1 - tb) * w.x1 + ((1 - ta) * tb + ta * (1 - tb)) * w.cx + ta * tb * w.x2); o.cy = r6((1 - ta) * (1 - tb) * w.y1 + ((1 - ta) * tb + ta * (1 - tb)) * w.cy + ta * tb * w.y2); }
   return o; }
+// Rectangles with a side at this spot become ordinary walls first, so a wall two rooms share stays rubbed out
+// (otherwise the other rectangle would redraw its side over the gap).
+function detachRectsNear(p, R) { for (const r of [...RX()]) { const b = rectBox(r);
+  const sides = [[b.x1, b.y1, b.x2, b.y1], [b.x2, b.y1, b.x2, b.y2], [b.x2, b.y2, b.x1, b.y2], [b.x1, b.y2, b.x1, b.y1]];
+  if (sides.some(([ax, ay, bx, by]) => { const q = projSeg({ x1: ax, y1: ay, x2: bx, y2: by }, p); return q && dist(q, p) <= R + 0.05; })) detachRect(r); } }
 function eraseAt(p) { const pg = P(), R = eraseR; let ch = false;
+  if (pg.walls.some((w) => { const q = w.cx == null ? projSeg(w, p) : null; return q ? dist(q, p) < R : false; })) detachRectsNear(p, R);
   for (let i = Math.floor(p.x - R) - 1; i <= Math.floor(p.x + R); i++) for (let j = Math.floor(p.y - R) - 1; j <= Math.floor(p.y + R); j++) {
-    const k = i + "," + j; if (!pg.cells[k]) continue; const nx = Math.max(i, Math.min(i + 1, p.x)), ny = Math.max(j, Math.min(j + 1, p.y));
-    if (Math.hypot(nx - p.x, ny - p.y) < R) { delete pg.cells[k]; ch = true; } }
+    const k = i + "," + j; if (!pg.cells[k] && !(pg.parts || {})[k]) continue; const nx = Math.max(i, Math.min(i + 1, p.x)), ny = Math.max(j, Math.min(j + 1, p.y));
+    if (Math.hypot(nx - p.x, ny - p.y) < R) { delete pg.cells[k]; if (pg.parts) delete pg.parts[k]; ch = true; } }
   const keep = [];
   for (const w of pg.walls) { let keepT = null;
     if (w.cx == null) { const dx = w.x2 - w.x1, dy = w.y2 - w.y1, A = dx * dx + dy * dy, fx = w.x1 - p.x, fy = w.y1 - p.y, B = 2 * (fx * dx + fy * dy), C = fx * fx + fy * fy - R * R, D = B * B - 4 * A * C;
@@ -795,8 +802,8 @@ svg.addEventListener("pointerdown", (e) => {
   if (tool === "wall" || tool === "curve") { const s = snapOn(p); drag = { mode: "wall", a: { x: s.x, y: s.y }, ref: s.w || null, tx: e.clientX, ty: e.clientY, lp: p };
     preview = { x1: s.x, y1: s.y, x2: s.x, y2: s.y }; snapMark = marked(s); render(); return; }
   if (tool === "rect") { const s = snapOn(p); drag = { mode: "rect", a: { x: s.x, y: s.y } }; rectPrev = { x1: s.x, y1: s.y, x2: s.x, y2: s.y }; snapMark = marked(s); render(); return; }
-  if (tool === "paint" && fillMode) { const r = fillRoom(p); if (!r.ok) { hint(r.why); return; } snapshot(); const pg = P();
-    for (const k of r.cells) pg.cells[k] = S.activeColor; save(); render(); hint(`Filled ${r.cells.length} square${r.cells.length === 1 ? "" : "s"}.`); return; }
+  if (tool === "paint" && fillMode) { const r = fillRoom(p); if (!r.ok) { hint(r.why); return; } snapshot(); const n = applyReach(r.subs, r.idx, S.activeColor);
+    save(); render(); hint(n ? "Room filled." : "That room is already this color."); return; }
   if (tool === "paint") { snapshot(); drag = { mode: "paint", last: p, moved: false, p }; if (paintAt(p, false)) render(); return; }
   if (tool === "erase") { drag = { mode: "erase", last: p, snap: JSON.stringify(S) }; eraserMark = p; if (eraseAt(p)) lazyPush(drag); render(); return; }
   if (tool === "del") { drag = { mode: "tap", p, sx: e.clientX, sy: e.clientY }; return; }
@@ -912,7 +919,8 @@ function endPtr(e) {
   if (["paint", "move", "wallEdit", "bg"].includes(d.mode)) { save(); render(); if (d.mode === "move" && d.o && "num" in d.o) renderSamples(); return; }
   if (d.mode === "tap" && tapped) {
     if (tool === "del") { const h = hitTest(d.p); if (h) { snapshot();
-        if (h.kind === "wall" && h.o.rid) { const r = rectOf(h.o); if (r) { if (sel && (sel.o === r || inGroup(r))) sel = null; detachRect(r); } }   // just this side; the rest become ordinary walls
+        if (h.kind === "wall" && h.o.rid) { const r = rectOf(h.o); if (r && sel && (sel.o === r || inGroup(r))) sel = null;   // just this side; the rest become ordinary walls
+          const q = projSeg(h.o, d.p); detachRectsNear(q || d.p, 0.05); }
         removeItem(h); rebuildRects(); if (sel && (sel.o === h.o || inGroup(h.o))) sel = null; save(); syncSelBar(); renderAll(); hint("Deleted. Undo brings it back. To delete a whole rectangle, tap it with Select and use Delete."); } return; }
     if (tool === "room") ask("Room name", "", "e.g. Kitchen, Office 2, Hallway", (v) => { if (!v) return; snapshot(); P().rooms.push({ id: uid(), x: Math.round(d.p.x * 2) / 2, y: Math.round(d.p.y * 2) / 2, name: v }); save(); render(); });
     if (tool === "sample") { snapshot(); const type = S.lastType || TYPES[0];
@@ -943,46 +951,109 @@ $("#zin").onclick = () => zoomBy(1.25); $("#zout").onclick = () => zoomBy(0.8); 
 function bounds(pg) { const xs = [], ys = [];
   for (const w of pg.walls) { xs.push(w.x1, w.x2, w.cx ?? w.x1); ys.push(w.y1, w.y2, w.cy ?? w.y1); }
   for (const o of [...pg.rooms, ...pg.samples, ...(pg.features || [])]) { xs.push(o.x); ys.push(o.y); }
-  for (const k of Object.keys(pg.cells)) { const [i, j] = k.split(",").map(Number); xs.push(i, i + 1); ys.push(j, j + 1); }
+  for (const k of [...Object.keys(pg.cells), ...Object.keys(pg.parts || {})]) { const [i, j] = k.split(",").map(Number); xs.push(i, i + 1); ys.push(j, j + 1); }
   if (pg.bg) { xs.push(pg.bg.x, pg.bg.x + pg.bg.w); ys.push(pg.bg.y, pg.bg.y + pg.bg.h); }
   if (!xs.length) return null; return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; }
 function fit() { const b = bounds(P()), r = svg.getBoundingClientRect(); if (!b) { view = { x: 80, y: 60, z: 1 }; render(); return; }
   const z = Math.min(6, Math.max(0.2, Math.min((r.width - 80) / ((b.x1 - b.x0 + 2) * CELL), (r.height - 80) / ((b.y1 - b.y0 + 2) * CELL))));
   view = { z, x: r.width / 2 - ((b.x0 + b.x1) / 2) * CELL * z, y: r.height / 2 - ((b.y0 + b.y1) / 2) * CELL * z }; render(); }
-function paintAt(p, erase) { const pg = P(); let ch = false;
-  const cells = []; if (erase || brushN <= 1) cells.push([Math.floor(p.x), Math.floor(p.y)]);
-  else { const r = brushN / 2; for (let i = Math.floor(p.x - r); i <= Math.floor(p.x + r); i++) for (let j = Math.floor(p.y - r); j <= Math.floor(p.y + r); j++)
-    if (Math.hypot(i + 0.5 - p.x, j + 0.5 - p.y) <= r) cells.push([i, j]); }
-  for (const [i, j] of cells) { const key = i + "," + j;
-    if (erase) { if (pg.cells[key]) { delete pg.cells[key]; ch = true; } } else if (pg.cells[key] !== S.activeColor) { pg.cells[key] = S.activeColor; ch = true; } }
-  return ch; }
-function paintLine(a, b) { let ch = false; const n = Math.max(1, Math.ceil(dist(a, b) / Math.max(0.3, brushN / 3)));
-  for (let k = 1; k <= n; k++) ch = paintAt({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }, false) || ch; return ch; }
-// Fill room: color every square reachable from the tapped one without crossing a wall. If the walls don't close the
-// room (it reaches the edge of the drawing), nothing is colored.
+// ------------------------------------------------------------------ shading that stops at walls
+// Squares are filled on a fine sub-grid (SUB × SUB per square) that never crosses a wall, a door or a window.
+// A square only partly reached (a wall runs through it) is stored as a piece trimmed along the wall line(s):
+// pg.cells[key] = color of a whole square; pg.parts[key] = [{c, pts}] pieces drawn on top.
+const SUB = 6;
 function wallSegs() { const out = [];
   for (const w of P().walls) { if (w.cx == null) { out.push([w.x1, w.y1, w.x2, w.y2]); continue; }
-    let a = { x: w.x1, y: w.y1 }; for (let k = 1; k <= 24; k++) { const b = qpt(w, k / 24); out.push([a.x, a.y, b.x, b.y]); a = b; } }
+    let a = { x: w.x1, y: w.y1 }; for (let k = 1; k <= 32; k++) { const b = qpt(w, k / 32); out.push([a.x, a.y, b.x, b.y]); a = b; } }
+  for (const f of P().features) if (ONWALL.has(f.kind)) { const [e1, e2] = featEnds(f); out.push([e1.x, e1.y, e2.x, e2.y]); }   // a doorway counts as wall
   return out; }
-function segHit(ax, ay, bx, by, s) {   // does edge a-b (its inside, ends trimmed) meet wall segment s (touching or overlapping counts)?
-  const [cx, cy, dx, dy] = s, e = 1e-6, o = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
-  const on = (px, py, qx, qy, rx, ry) => Math.min(px, qx) - e <= rx && rx <= Math.max(px, qx) + e && Math.min(py, qy) - e <= ry && ry <= Math.max(py, qy) + e;
+function segIndex(segs) { const m = new Map();
+  for (const sg of segs) { const x0 = Math.floor(Math.min(sg[0], sg[2]) - 1e-6), x1 = Math.floor(Math.max(sg[0], sg[2]) + 1e-6), y0 = Math.floor(Math.min(sg[1], sg[3]) - 1e-6), y1 = Math.floor(Math.max(sg[1], sg[3]) + 1e-6);
+    for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) { const k = i + "," + j; if (!m.has(k)) m.set(k, []); m.get(k).push(sg); } }
+  return m; }
+function segHit(ax, ay, bx, by, sg) {   // does edge a-b meet wall segment sg? (crossing, touching or within 0.00001 of it)
+  const [cx, cy, dx, dy] = sg, o = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
   const d1 = o(cx, cy, dx, dy, ax, ay), d2 = o(cx, cy, dx, dy, bx, by), d3 = o(ax, ay, bx, by, cx, cy), d4 = o(ax, ay, bx, by, dx, dy);
-  if (((d1 > e && d2 < -e) || (d1 < -e && d2 > e)) && ((d3 > e && d4 < -e) || (d3 < -e && d4 > e))) return true;
-  return (Math.abs(d1) <= e && on(cx, cy, dx, dy, ax, ay)) || (Math.abs(d2) <= e && on(cx, cy, dx, dy, bx, by))
-      || (Math.abs(d3) <= e && on(ax, ay, bx, by, cx, cy)) || (Math.abs(d4) <= e && on(ax, ay, bx, by, dx, dy)); }
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+  const pd = (px, py, qx, qy, rx, ry) => { const vx = qx - px, vy = qy - py, L2 = vx * vx + vy * vy, t = L2 ? Math.max(0, Math.min(1, ((rx - px) * vx + (ry - py) * vy) / L2)) : 0;
+    return Math.hypot(px + t * vx - rx, py + t * vy - ry); };
+  return Math.min(pd(cx, cy, dx, dy, ax, ay), pd(cx, cy, dx, dy, bx, by), pd(ax, ay, bx, by, cx, cy), pd(ax, ay, bx, by, dx, dy)) < 1e-5; }
+// Every sub-square reachable from point p without crossing a wall, inside cells [i0,i1) × [j0,j1).
+// leaked = it reached the boundary (for Fill room that means the room isn't closed).
+function reach(p, idx, i0, j0, i1, j1, max) {
+  const u0 = i0 * SUB, v0 = j0 * SUB, u1 = i1 * SUB, v1 = j1 * SUB, t = 0;   // edges touching a wall at a corner count as blocked, so nothing slips through where a wall passes a grid corner
+  // a sub-square a wall runs through is part of the wall: the fill never passes through it (it's trimmed in later)
+  const cutMemo = new Map(), cut = (u, v) => { const k = u + "," + v; if (cutMemo.has(k)) return cutMemo.get(k);
+    const x = u / SUB, y = v / SUB, d = 1 / SUB, e = 1e-6, list = idx.get(Math.floor(x + d / 2) + "," + Math.floor(y + d / 2)) || [];
+    const r = list.some(([ax, ay, bx, by]) => { let t0 = 0, t1 = 1; const dx = bx - ax, dy = by - ay;   // Liang–Barsky against the square's inside
+      for (const [pp, qq] of [[-dx, ax - (x + e)], [dx, (x + d - e) - ax], [-dy, ay - (y + e)], [dy, (y + d - e) - ay]]) {
+        if (pp === 0) { if (qq < 0) return false; } else { const t = qq / pp; if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } } }
+      return t1 - t0 > 1e-9; });
+    cutMemo.set(k, r); return r; };
+  let su = Math.floor(p.x * SUB), sv = Math.floor(p.y * SUB); if (su < u0 || su >= u1 || sv < v0 || sv >= v1) return { subs: new Set(), leaked: true };
+  if (cut(su, sv)) { let best = null, bd = 1e9;   // tapped right on a wall: start from the nearest clear sub-square
+    for (let du = -2; du <= 2; du++) for (let dv = -2; dv <= 2; dv++) { const u = su + du, v = sv + dv; if (cut(u, v)) continue;
+      const dd = Math.hypot((u + 0.5) / SUB - p.x, (v + 0.5) / SUB - p.y); if (dd < bd) { bd = dd; best = [u, v]; } }
+    if (!best) return { subs: new Set(), leaked: false }; [su, sv] = best; }
+  const seen = new Set([su + "," + sv]), q = [[su, sv]]; let leaked = false;
+  const blocked = (ax, ay, bx, by) => { const l = idx.get(Math.floor((ax + bx) / 2 + 1e-9) + "," + Math.floor((ay + by) / 2 + 1e-9)) || [];
+    const l2 = (Math.abs(ax - bx) < 1e-9 && Math.abs(ax - Math.round(ax)) < 1e-9) ? idx.get((Math.round(ax) - 1) + "," + Math.floor((ay + by) / 2)) || [] :
+               (Math.abs(ay - by) < 1e-9 && Math.abs(ay - Math.round(ay)) < 1e-9) ? idx.get(Math.floor((ax + bx) / 2) + "," + (Math.round(ay) - 1)) || [] : [];
+    for (const sg of l) if (segHit(ax, ay, bx, by, sg)) return true; for (const sg of l2) if (segHit(ax, ay, bx, by, sg)) return true; return false; };
+  while (q.length) { const [u, v] = q.pop(); if (seen.size > max) return { subs: seen, leaked: true };
+    const x = u / SUB, y = v / SUB, d = 1 / SUB;
+    const steps = [[1, 0, x + d, y + t, x + d, y + d - t], [-1, 0, x, y + t, x, y + d - t], [0, 1, x + t, y + d, x + d - t, y + d], [0, -1, x + t, y, x + d - t, y]];
+    for (const [du, dv, ax, ay, bx, by] of steps) { const nu = u + du, nv = v + dv, k = nu + "," + nv; if (seen.has(k) || blocked(ax, ay, bx, by) || cut(nu, nv)) continue;
+      if (nu < u0 || nu >= u1 || nv < v0 || nv >= v1) { leaked = true; continue; } seen.add(k); q.push([nu, nv]); } }
+  return { subs: seen, leaked }; }
+function clipHalf(pts, a, b, keep) {   // keep the side of line a-b where `keep` lies (Sutherland–Hodgman)
+  const side = (q) => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]), ks = Math.sign(side(keep)); if (!ks) return pts;
+  const out = []; for (let k = 0; k < pts.length; k++) { const P1 = pts[k], P2 = pts[(k + 1) % pts.length], s1 = side(P1) * ks, s2 = side(P2) * ks;
+    if (s1 >= 0) out.push(P1); if ((s1 >= 0) !== (s2 >= 0)) { const t = s1 / (s1 - s2); out.push([P1[0] + (P2[0] - P1[0]) * t, P1[1] + (P2[1] - P1[1]) * t]); } }
+  return out; }
+const polyArea = (pts) => Math.abs(pts.reduce((a, q, k) => { const r = pts[(k + 1) % pts.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
+const polyIn = (pts, q) => { let c = false; for (let k = 0, m = pts.length - 1; k < pts.length; m = k++) { const [xi, yi] = pts[k], [xj, yj] = pts[m];
+  if ((yi > q[1]) !== (yj > q[1]) && q[0] < (xj - xi) * (q[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
+const sqCross = (sg, i, j) => { const e = 1e-7, ins = (x, y) => x > i + e && x < i + 1 - e && y > j + e && y < j + 1 - e;   // does a wall segment pass through the inside of square (i,j)?
+  if (ins(sg[0], sg[1]) || ins(sg[2], sg[3])) return true;
+  return [[i, j, i + 1, j], [i + 1, j, i + 1, j + 1], [i + 1, j + 1, i, j + 1], [i, j + 1, i, j]].filter(([ax, ay, bx, by]) => segHit(ax, ay, bx, by, sg)).length >= 2
+    && !(Math.abs(sg[0] - sg[2]) < e && (Math.abs(sg[0] - i) < e || Math.abs(sg[0] - i - 1) < e)) && !(Math.abs(sg[1] - sg[3]) < e && (Math.abs(sg[1] - j) < e || Math.abs(sg[1] - j - 1) < e)); };
+// Turn a set of reached sub-squares into whole squares and trimmed pieces, and color them.
+function applyReach(subs, idx, color) { const pg = P(); pg.parts = pg.parts || {}; const per = new Map(); let n = 0;
+  for (const k of subs) { const [u, v] = k.split(",").map(Number), ck = Math.floor(u / SUB) + "," + Math.floor(v / SUB);
+    if (!per.has(ck)) per.set(ck, { n: 0, sx: 0, sy: 0, pts: [] }); const c = per.get(ck); c.n++; c.sx += (u + 0.5) / SUB; c.sy += (v + 0.5) / SUB; c.pts.push([(u + 0.5) / SUB, (v + 0.5) / SUB]); }
+  for (const [ck, c] of per) { const [i, j] = ck.split(",").map(Number);
+    const crossing = (idx.get(ck) || []).filter((sg) => sqCross(sg, i, j));
+    if (!crossing.length || c.n >= SUB * SUB) { if (pg.cells[ck] !== color || pg.parts[ck]) { pg.cells[ck] = color; delete pg.parts[ck]; n++; } continue; }
+    let pts = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
+    for (const sg of crossing) {   // trim along this wall line, on the side the color reached (skip it if color is on both sides, e.g. round a wall's end)
+      const sd = (q) => (sg[2] - sg[0]) * (q[1] - sg[1]) - (sg[3] - sg[1]) * (q[0] - sg[0]), a = c.pts.filter((q) => sd(q) > 0), b = c.pts.filter((q) => sd(q) < 0);
+      if (Math.min(a.length, b.length) >= 2) continue; const keep = (a.length >= b.length ? a : b)[0]; if (!keep) continue;
+      pts = clipHalf(pts, [sg[0], sg[1]], [sg[2], sg[3]], keep); if (pts.length < 3) break; }
+    if (pts.length < 3 || polyArea(pts) < 0.01) continue;
+    if (pg.cells[ck] === color && !pg.parts[ck]) continue;   // already colored all over
+    const cen = [pts.reduce((a, q) => a + q[0], 0) / pts.length, pts.reduce((a, q) => a + q[1], 0) / pts.length];
+    let list = (pg.parts[ck] || []).filter((x) => !polyIn(pts, [x.pts.reduce((a, q) => a + q[0], 0) / x.pts.length, x.pts.reduce((a, q) => a + q[1], 0) / x.pts.length]) && !polyIn(x.pts, cen));
+    list.push({ c: color, pts: pts.map(([x, y]) => [r6(x), r6(y)]) });
+    const same = list.filter((x) => x.c === color);
+    if (!pg.cells[ck] && same.length === list.length && same.reduce((a, x) => a + polyArea(x.pts), 0) > 0.985) { pg.cells[ck] = color; delete pg.parts[ck]; }
+    else pg.parts[ck] = list;
+    n++; }
+  return n; }
+function paintAt(p, erase) { const pg = P(); pg.parts = pg.parts || {};
+  if (erase) { const key = Math.floor(p.x) + "," + Math.floor(p.y); if (pg.cells[key] || pg.parts[key]) { delete pg.cells[key]; delete pg.parts[key]; return true; } return false; }
+  const n = Math.max(1, brushN | 0), i0 = n === 1 ? Math.floor(p.x) : Math.round(p.x - n / 2), j0 = n === 1 ? Math.floor(p.y) : Math.round(p.y - n / 2);   // a square block of n × n
+  const idx = segIndex(wallSegs()), r = reach(p, idx, i0, j0, i0 + n, j0 + n, 1e6);
+  return applyReach(r.subs, idx, S.activeColor) > 0; }
+function paintLine(a, b) { let ch = false; const n = Math.max(1, Math.ceil(dist(a, b) / Math.max(0.3, brushN / 3)));
+  for (let k = 1; k <= n; k++) ch = paintAt({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n }, false) || ch; return ch; }
+// Fill room: everything reachable from the tap without crossing a wall (doors and windows count as wall).
 function fillRoom(p) { const segs = wallSegs(); if (!segs.length) return { ok: false, why: "Draw the room's walls first." };
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [a, b, c, d] of segs) { x0 = Math.min(x0, a, c); x1 = Math.max(x1, a, c); y0 = Math.min(y0, b, d); y1 = Math.max(y1, b, d); }
-  const si = Math.floor(p.x), sj = Math.floor(p.y); if (si < x0 || si >= x1 || sj < y0 || sj >= y1) return { ok: false, why: "Tap inside a room." };
-  const t = 0.02, near = (ax, ay, bx, by) => segs.filter((s) => !(Math.max(s[0], s[2]) < Math.min(ax, bx) - 1e-6 || Math.min(s[0], s[2]) > Math.max(ax, bx) + 1e-6
-    || Math.max(s[1], s[3]) < Math.min(ay, by) - 1e-6 || Math.min(s[1], s[3]) > Math.max(ay, by) + 1e-6));
-  const blocked = (ax, ay, bx, by) => near(ax, ay, bx, by).some((s) => segHit(ax, ay, bx, by, s));
-  const seen = new Set([si + "," + sj]), q = [[si, sj]], MAX = 20000;
-  while (q.length) { const [i, j] = q.pop();
-    if (i < x0 - 1 || i > x1 || j < y0 - 1 || j > y1 || seen.size > MAX) return { ok: false, why: "That room isn't closed: there's a gap in its walls, so the fill would spill out. Close the gap (or paint with the brush)." };
-    const steps = [[1, 0, i + 1, j + t, i + 1, j + 1 - t], [-1, 0, i, j + t, i, j + 1 - t], [0, 1, i + t, j + 1, i + 1 - t, j + 1], [0, -1, i + t, j, i + 1 - t, j]];
-    for (const [di, dj, ax, ay, bx, by] of steps) { const k = (i + di) + "," + (j + dj); if (seen.has(k) || blocked(ax, ay, bx, by)) continue; seen.add(k); q.push([i + di, j + dj]); } }
-  return { ok: true, cells: [...seen] }; }
+  if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) return { ok: false, why: "Tap inside a room." };
+  const idx = segIndex(segs), r = reach(p, idx, Math.floor(x0) - 1, Math.floor(y0) - 1, Math.ceil(x1) + 1, Math.ceil(y1) + 1, 800000);
+  if (r.leaked) return { ok: false, why: "That room isn't closed: there's a gap in its walls, so the fill would spill out. Close the gap (or paint with the brush)." };
+  return { ok: true, subs: r.subs, idx }; }
 document.addEventListener("keydown", (e) => { if (e.target.closest("input,textarea,select")) return;
   if ((e.key === "Delete" || e.key === "Backspace") && sel) { snapshot(); for (const i of sel.kind === "group" ? sel.items : [sel]) removeItem(i); rebuildRects(); sel = null; syncSelBar(); save(); renderAll(); }
   if ((e.metaKey || e.ctrlKey) && e.key === "z") { e.preventDefault(); (e.shiftKey ? $("#redo") : $("#undo")).click(); } });
@@ -1065,7 +1136,7 @@ function syncSelBar() {
   if (f) { $("#fW").textContent = "W " + (f.w * S.gridFt).toFixed(1) + " ft"; $("#fL").textContent = "L " + (featLen(f) * S.gridFt).toFixed(1) + " ft"; $("#fSwing").textContent = f.kind === "stairs" ? "Flip direction" : f.kind === "rollup" ? "Flip side" : "Flip swing"; $("#fRot").textContent = f.kind === "north" ? "Rotate 45°" : "Rotate 90°"; }
   $("#grpBar").hidden = !g; if (g) $("#gN").textContent = `${sel.items.length} selected`;
   $("#eraseBar").hidden = tool !== "erase";
-  $("#paintBar").hidden = tool !== "paint"; $("#brushR").value = brushN; $("#brushRT").textContent = brushN === 1 ? "1 square" : `${brushN} squares wide`;
+  $("#paintBar").hidden = tool !== "paint"; $("#brushR").value = brushN; $("#brushRT").textContent = brushN === 1 ? "1 square" : `${brushN} × ${brushN} squares`;
   $("#fillMode").classList.toggle("on", fillMode); $("#fillMode").textContent = fillMode ? "Fill room: on" : "Fill room"; $("#eraseR").value = eraseR; $("#eraseRT").textContent = `${(eraseR * 2 * S.gridFt).toFixed(1)} ft wide`; }
 const editFeat = (fn) => { if (sel?.kind !== "feature") return; snapshot(); fn(sel.o); save(); syncSelBar(); render(); };
 $("#fRot").onclick = () => editFeat((f) => (f.a = ((f.a || 0) + (f.kind === "north" ? 45 : 90)) % 360));
@@ -1298,7 +1369,7 @@ async function buildDiagramDoc(only) { await loadScript("https://cdnjs.cloudflar
     for (const pg of only || S.pages) { const im = await sceneImage(pg, 2400); if (!im) continue; if (!first) doc.addPage(); first = false;
       doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.text(S.project || "Site diagram", M, M + 6);
       doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.text(`${pg.name}  ·  ${today}  ·  Grid: 1 square = ${S.gridFt} ft`, M, M + 22);
-      const used = S.legend.filter((l) => Object.values(pg.cells).includes(l.id)), syms = usedSymbols(pg), legW = used.length || syms.length ? 170 : 0, aw = W - 2 * M - legW - (legW ? 14 : 0), ah = H - M - (M + 34);
+      const used = S.legend.filter((l) => Object.values(pg.cells).includes(l.id) || Object.values(pg.parts || {}).some((li) => li.some((x) => x.c === l.id))), syms = usedSymbols(pg), legW = used.length || syms.length ? 170 : 0, aw = W - 2 * M - legW - (legW ? 14 : 0), ah = H - M - (M + 34);
       const k = Math.min(aw / im.w, ah / im.h), iw = im.w * k, ih = im.h * k; doc.addImage(im.url, "JPEG", M, M + 34, iw, ih); doc.setDrawColor(150); doc.rect(M, M + 34, iw, ih);
       if (legW) { let y = M + 40; const lx = W - M - legW; doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text("Legend", lx, y); y += 14; doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
         for (const l of used) { const c = l.color.match(/\w\w/g).map((h) => parseInt(h, 16)); doc.setFillColor(...c); doc.rect(lx, y - 8, 14, 11, "F"); doc.text(doc.splitTextToSize(l.label || "(no label)", legW - 22), lx + 20, y); y += 18; }
@@ -1616,7 +1687,7 @@ function renderJobs() { const curId = S.job?.id, all = IN_CLAUDE || (canSeeAll()
   $("#jobList").innerHTML = bar + (shown.length ? shown.map(({ j, i }) => `<button class="job ${j.id === curId ? "on" : ""}" data-i="${i}" type="button"><span class="t">${esc(j.all_day ? "All day" : j.t)}</span>
     <span><b>${esc(j.title || j.client || "Job")}</b>${Object.keys(savedJobs()).some((k) => k === j.id || k.startsWith(j.id + "|")) && j.id !== S.job?.id ? ' <span class="a">· saved on this iPad</span>' : ""}<br><span class="a">${esc([j.address, j.csz].filter(Boolean).join(", "))}${j.techs ? " · " + esc(j.techs) : ""}</span>${j.d ? `<br><span class="a">${esc(j.d)}</span>` : ""}</span></button>`).join("") : empty);
   $("#jNote").textContent = shown.length ? `${shown.length} job${shown.length > 1 ? "s" : ""}${all || IN_CLAUDE ? "" : " assigned to you"} · read from ERMS` : ""; }
-const jobHasWork = () => S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length || Object.keys(p.cells).length);
+const jobHasWork = () => S.pages.some((p) => p.walls.length || p.samples.length || (p.features || []).length || Object.keys(p.cells).length || Object.keys(p.parts || {}).length);
 async function useJob(j) { const addr = [j.address, j.csz].filter(Boolean).join(", ");
   const rep = await pickReport(`Which report is this for?`, j.title || addr); if (!rep) return;
   const key = j.id + "|" + rep;
